@@ -216,7 +216,8 @@ def perfil(con, t):
         g as (
             select ganador_actor_id as actor_id, count(*) as n_ganadas,
                 count(*) filter (where fecha_buena_pro >= $t::date - 365) as n_ganadas_365,
-                coalesce(sum(monto_adjudicado_soles) filter (where fecha_buena_pro >= $t::date - 365), 0) as adjudicado_365
+                -- suma en decimal: la de double en paralelo cambia en el ultimo bit entre corridas
+                coalesce(sum(monto_adjudicado_soles::decimal(18, 2)) filter (where fecha_buena_pro >= $t::date - 365), 0)::double as adjudicado_365
             from adjudicaciones_conocidas($t)
             where tipo_ganador = 'proveedor' and ganador_actor_id in (select actor_id from s)
             group by 1
