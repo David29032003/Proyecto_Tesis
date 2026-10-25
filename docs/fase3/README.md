@@ -9,10 +9,10 @@ El criterio se fijó antes de correr cualquier modelo, en el ADR-010 (commit `50
 Con oro y features ya armados (Fase 2):
 
 ```
-make m2            grilla en V, un modelo por corte y criterio (~6 min)
-make ablacion      M2 sin cada familia de features (~15 min)
-make m3            dos torres (~40 min)
-make sensibilidad  M2 con la regla de consorcios v2 (~15 min)
+make m2            grilla en V, un modelo por corte y criterio (~8 min)
+make ablacion      M2 sin cada familia de features (~22 min)
+make m3            dos torres (~16 min)
+make sensibilidad  features con la regla v2 y M2 con ellas (~12 min)
 make reporte       docs/fase3/resultados.md
 ```
 
@@ -129,6 +129,16 @@ Con la regla v2, lo que un proveedor hizo dentro de un consorcio cuenta en su hi
 - **El cambio grande está en los proveedores sin historial propio.** Pasan de 0.012 a 0.057, casi 5 veces. Algunos proveedores "nuevos" con la regla v1 ya habían participado en consorcios, y con la v2 ese historial cuenta. En el resto de segmentos el cambio es de 0 a 2.6 %.
 - Ahí hay un límite: la lista de integrantes solo existe para consorcios que ganaron. Por eso la v2 solo puede repartir el 36 % de las ofertas de consorcios (ADR-005), y una fila v2 se conoce recién cuando se conoce la primera buena pro del consorcio.
 - **Para el asesor:** el ADR-005 dejó la v1 como regla principal y la v2 como análisis de sensibilidad. Con este resultado propongo usar la v2 para las features (no para las etiquetas) en el modelo de la Fase 4. No lo cambié acá porque el modelo adoptado con el criterio pre-registrado es M2 con v1.
+
+## 6. Reproducibilidad (H-07)
+
+Después de hacer commit del código, volví a correr todo desde `1d62809` (`make oro texto features baselines m2 ablacion m3 sensibilidad reporte`, ~1.3 h):
+
+- Los 3 406 valores de los cinco resúmenes (`baselines`, `m2`, `ablacion`, `m3`, `sensibilidad_v2`) salieron exactamente iguales a la primera corrida: métricas, intervalos, árboles elegidos y pérdidas de validación del M3.
+- El texto (tf-idf, grupos y svd) salió idéntico byte a byte.
+- Cinco de las seis tablas de oro salieron idénticas byte a byte. En `perfiles` cambió un solo valor: `adjudicado_365_soles` de 1 perfil de 60 818, por 1.5e-8 soles. Era la suma en double en paralelo de DuckDB, que no siempre suma en el mismo orden. No es una feature y no mueve la regla de 1 700 UIT, pero la corregí sumando en decimal (`ff62655`). Con ese cambio, dos reconstrucciones de oro dan las seis tablas iguales byte a byte, y las 432 features (v1 y v2) salen iguales byte a byte a las que usaron los modelos.
+
+Cada experimento deja en `data/experimentos/<nombre>/registro.json` el commit, el oro y el texto que usó, los sha-256 del protocolo y de las reglas, los parámetros y el tiempo. Los registros dicen `git_cambios_sin_commit: true` porque mientras corría edité `docs/fase2/README.md`; el código era el del commit. Los archivos sin seguimiento (el pptx de la Fase 1 y el diagrama) se listan aparte en `git_sin_seguimiento`.
 
 ## Gate de salida
 

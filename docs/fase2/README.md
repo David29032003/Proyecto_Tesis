@@ -10,9 +10,9 @@ Antes de correr cualquier modelo dejé el protocolo escrito y guardado en git: `
 make oro         plata -> oro (~3 min)
 make texto       tf-idf, grupos de rubro y svd (~1 min)
 make features    features proveedor x ítem de cada lunes (~8 min)
-make baselines   aleatorio, popularidad, M0 y M1 (~10 min)
+make baselines   aleatorio, popularidad, M0 y M1 (~3 min)
 make reporte     tablas de docs/fase2/resultados.md y docs/fase3/resultados.md
-make test        pruebas rápidas (~1.5 min con las de oro)
+make test        pruebas rápidas (50 pruebas, ~75 s)
 ```
 
 Todo junto: `make evaluacion` (también corre la Fase 3). Los resultados detallados están en `docs/fase2/resultados.md`, que se genera solo.
@@ -52,7 +52,7 @@ Las reglas as-of sobre tablas de oro (`interacciones_conocidas(t, regla)` y `can
 ## 2. Protocolo (ADR-010)
 
 - Consulta `(proveedor, lunes)`. Se ordena todo el conjunto de candidatos de ese lunes, sin muestrear negativos.
-- Etiqueta: presentó oferta (regla v1). Es positive-unlabeled: no ofertar no significa que no le interesara.
+- Etiqueta: presentó oferta (regla v1). Es positive-unlabeled: no ofertar no significa que no le interesara. El horizonte de la etiqueta es la ventana del propio ítem: la oferta se presenta hasta el cierre, incluso si hubo prórroga. Ninguna oferta se presentó antes de un lunes en que su ítem era candidato.
 - Un corte de validación (V, mar–may 2025) y cuatro de prueba (C1 jun–ago 2025, C2 sep–nov 2025, C3 dic 2025–feb 2026, C4 mar–may 2026), de 13 lunes cada uno.
 - Embargo final desde el 2026-06-01, porque los procesos convocados después todavía no aparecían adjudicados en el snapshot.
 - Para entrenar un corte que empieza en `c` se usan los lunes de `c − 104` a `c − 6` semanas, y solo ítems cerrados y ofertas conocidas hasta `c`.
@@ -140,4 +140,5 @@ NDCG@10 (detalle e intervalos en `resultados.md`):
 - Las sanciones anuladas por el Tribunal no aparecen (ADR-006).
 - El 1.4 % de las ofertas es de ítems que no están en plata (Fase 1) y no cuentan.
 - La exposición (`gold_exposure_log`) recién existe cuando haya un servicio (Fase 4).
+- Los segmentos son del proveedor (historial, MYPE, región, actividad). El informe también sugiere segmentar por rubro. No lo agregué porque no estaba en el ADR-010; se puede hacer como análisis aparte, sin cambiar la decisión.
 - El valor de la UIT de 2026 (S/ 5 500) está en `pipelines/protocolo.py`. Conviene confirmarlo con el decreto del MEF, aunque un error pequeño casi no cambia la regla de 1 700 UIT.
