@@ -1,0 +1,19 @@
+fuente: pac
+descripcion: plan anual de contrataciones; cada archivo trae solo la ultima version del plan de cada entidad
+formato: xlsx
+archivos: CONOSCE_PAC*_0.xlsx
+hojas: [CONOSCE, Sheet1]
+huellas:
+  63499f8a7017: todos los anios; 2018-2019 en hoja CONOSCE con minusculas
+renombrar: {}
+columnas: [AÑO, CODIGOENTIDAD, RUC_ENTIDAD, ENTIDAD, VERSION, N_REFERENCIA, DESCRIPCION_PROCESO,
+           TIPOPROCESOSELECCION, OBJETOCONTRACTUAL, N_ITEM, DESCRIPCION_ITEM, CANTIDAD, UNIDAD_MEDIDA,
+           DEPARTAMENTO, PROVINCIA, DISTRITO, CODIGOUBIGEO_ITEM, DEPARTAMENTO_ENT, PROVINCIA_ENT,
+           DISTRITO_ENT, CODIGOUBIGEO_ENT, MES_PREVISTO, FECHA_PUBLICACION]
+llave: [AÑO, RUC_ENTIDAD, N_REFERENCIA, N_ITEM]
+fechas:
+  FECHA_PUBLICACION: [iso, dmy]
+numeros: [AÑO, VERSION, N_REFERENCIA, N_ITEM, CANTIDAD, MES_PREVISTO]
+codigos:
+  RUC_ENTIDAD: '\d{11}'
+datos_personales: []

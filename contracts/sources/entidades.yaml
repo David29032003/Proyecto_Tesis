@@ -1,0 +1,19 @@
+fuente: entidades
+descripcion: entidades contratantes del SEACE, estado actual
+formato: csv
+codificacion: cp1252
+separador: "|"
+archivos: entidades_contratantes.csv
+huellas:
+  bed3e2341d4f: unico formato visto (snapshot 2026-10-02)
+renombrar: {}
+columnas: [RUC, NOMBRE_DE_ENTIDAD, DEPARTAMENTO, PROVINCIA, DISTRITO, CODIGO_SIAF, CODCONSUCODE, ESTADO,
+           ULTIMAACTUALIZACION]
+llave: [RUC, CODCONSUCODE]
+fechas:
+  ULTIMAACTUALIZACION: [dmy2]
+numeros: []
+# una entidad inactiva (beneficencia de jumbilla) viene con RUC '*'
+codigos:
+  RUC: '\d{11}|\*'
+datos_personales: []

@@ -1,0 +1,18 @@
+fuente: consorcios
+descripcion: integrantes de los consorcios que ganaron algun item, por anio
+formato: xlsx
+archivos: CONOSCE_CONSORCIO*_0.xlsx
+hojas: [CONOSCE, Sheet1]
+huellas:
+  7811d7cee54b: todos los anios; 2018-2019 en hoja CONOSCE con minusculas
+renombrar: {}
+columnas: [AÑO, RUC_CONSORCIO, CONSORCIO, RUC_MIEMBRO, MIEMBRO]
+llave: [AÑO, RUC_CONSORCIO, RUC_MIEMBRO]
+fechas: {}
+numeros: [AÑO]
+# hay integrantes con codigo de letra (L...) en vez de RUC
+codigos:
+  RUC_CONSORCIO: '\d+'
+  RUC_MIEMBRO: '[A-Z]?\d+'
+# MIEMBRO es el nombre de la persona cuando el RUC del integrante empieza con 10
+datos_personales: [MIEMBRO]

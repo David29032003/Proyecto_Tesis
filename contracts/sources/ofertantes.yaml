@@ -1,0 +1,23 @@
+fuente: ofertantes
+descripcion: personas naturales, juridicas y consorcios que presentaron oferta a un item (procesos adjudicados)
+formato: xlsx
+archivos: CONOSCE_POSTOR*_0.xlsx
+hojas: [CONOSCE, Sheet1]
+huellas:
+  6b44abe7afbc: todos los anios; 2018-2019 en hoja CONOSCE con minusculas
+renombrar: {}
+columnas: [CODIGO_CONVOCATORIA, FECHACONVOCATORIA, N_ITEM, RUC_CODIGO_POSTOR, POSTOR, FECHA_PRESENTACION_PROPUESTA]
+llave: [CODIGO_CONVOCATORIA, N_ITEM, RUC_CODIGO_POSTOR]
+fechas:
+  FECHACONVOCATORIA: [iso, dmy]
+  FECHA_PRESENTACION_PROPUESTA: [iso, dmy]
+numeros: [N_ITEM]
+# RUC de 11 digitos, codigo de consorcio (6-7 digitos) o codigo con letra (L..., X...) de proveedores sin RUC
+codigos:
+  CODIGO_CONVOCATORIA: '\d+'
+  RUC_CODIGO_POSTOR: '[A-Z]?\d+'
+# valores que no cumplen el patron pero ya se revisaron; pasan a staging y en plata quedan como invalidos
+excepciones:
+  RUC_CODIGO_POSTOR: [ESVICSAC]   # 2020, convocatoria 643343: el postor vino con el nombre en vez del ruc
+# POSTOR es el nombre de la persona cuando el RUC empieza con 10
+datos_personales: [POSTOR]

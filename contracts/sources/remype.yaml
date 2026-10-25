@@ -1,0 +1,27 @@
+fuente: remype
+descripcion: >
+  dos pdf del MTPE exportados desde excel en 2018, con las empresas acreditadas en el REMYPE.
+  no hay huella de encabezado: se leen como texto y se revisa que cada registro tenga RUC, dos fechas y condicion
+formato: pdf
+archivos:
+  Remype_fa_060820118.pdf:
+    orden: razon_antes_del_ruc     # n, razon social, ruc, dpto, prov, distrito, f. solicitud, f. acreditacion, condicion
+    paginas: 5072
+    acreditacion_desde: "2008-10-01"
+    acreditacion_hasta: "2016-12-31"
+  Remype_fa_150520118.pdf:
+    orden: ruc_antes_de_razon      # n, ruc, razon social, dpto, prov, distrito, f. solicitud, condicion, f. acreditacion
+    paginas: 610
+    acreditacion_desde: "2017-01-01"
+    acreditacion_hasta: "2017-12-31"
+# la razon social no se extrae (no hace falta y en RUC 10 es el nombre de una persona)
+columnas: [RUC, DEPARTAMENTO, PROVINCIA, DISTRITO, FECHA_SOLICITUD, FECHA_ACREDITACION, CONDICION, PAGINA]
+# si se pierde mas de este porcentaje de registros numerados, la ingesta se detiene
+max_registros_perdidos: 0.01
+fechas:
+  FECHA_SOLICITUD: [iso]
+  FECHA_ACREDITACION: [iso]
+numeros: [PAGINA]
+codigos:
+  RUC: '\d{11}'
+datos_personales: []

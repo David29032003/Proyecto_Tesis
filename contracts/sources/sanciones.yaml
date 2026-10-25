@@ -1,0 +1,35 @@
+fuente: sanciones
+descripcion: >
+  tres listados del tribunal y del poder judicial. el portal dice que son sanciones vigentes,
+  pero traen una ventana movil de 4 anios por FECHA_FIN (docs/fase0/dudas_temporales.md)
+formato: csv
+codificacion: cp1252
+separador: "|"
+# cada csv tiene su propio formato
+archivos:
+  sancionados.csv:
+    tipo: inhabilitacion_tribunal
+    huellas: {64cba4b92741: unico formato visto (snapshot 2026-10-18)}
+    columnas: [FECHA_CORTE, RUC, NOMBRE_RAZONODENOMINACIONSOCIAL, FECHA_INICIO, FECHA_FIN, NUMERO_RESOLUCION,
+               ID_MOTIVO_INFRACCION, DE_MOTIVO_INFRACCION]
+  sancionados_multa.csv:
+    tipo: multa
+    huellas: {1f334253389d: unico formato visto (snapshot 2026-10-18)}
+    columnas: [FECHA_CORTE, RUC, NOMBRE_RAZONODENOMINACIONSOCIAL, FECHA_INICIO, FECHA_FIN, NUMERO_RESOLUCION,
+               ID_MOTIVO_INFRACCION, DE_MOTIVO_INFRACCION, MONTO]
+  inhabilitaciones_judiciales.csv:
+    tipo: inhabilitacion_judicial
+    huellas: {02c15e69b8fe: unico formato visto (snapshot 2026-10-18)}
+    renombrar: {RUC_DNI: RUC}
+    columnas: [FECHA_CORTE, RUC, NOMBRE_RAZONODENOMINACIONSOCIAL, ORGANO_JURISDICCIONAL, NUMERO_RESOLUCION,
+               FECHA_INICIO, FECHA_FIN]
+fechas:
+  FECHA_CORTE: [compacta]
+  FECHA_INICIO: [compacta]
+  FECHA_FIN: [compacta]
+numeros: []
+# hay sancionados con codigo de letra (X...) en vez de RUC; en los judiciales puede venir un DNI o nada
+codigos:
+  RUC: '[A-Z]?\d+'
+# nombre y, en los judiciales, dni de personas naturales sancionadas
+datos_personales: [NOMBRE_RAZONODENOMINACIONSOCIAL]

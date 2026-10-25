@@ -1,0 +1,27 @@
+[project]
+name = "recomendador-mype"
+version = "0.1.0"
+description = "Recomendador de contrataciones publicas para MYPE (tesis)"
+requires-python = ">=3.10"
+# versiones fijas: son las que se usaron para construir plata (ver requirements.lock)
+dependencies = [
+    "pandas==2.3.1",
+    "numpy==2.2.6",
+    "pyarrow==20.0.0",
+    "duckdb==1.5.6",
+    "python-calamine==0.8.2",
+    "pymupdf==1.28.2",
+    "pyyaml==6.0.3",
+    "dbt-core==1.12.6",
+    "dbt-duckdb==1.11.0",
+    "pandera==0.35.0",
+    "pytest==8.4.2",
+]
+
+[project.optional-dependencies]
+notebooks = ["matplotlib==3.10.7", "nbformat==5.11.1"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["lento: reconstruye toda la capa plata en una carpeta temporal (varios minutos)"]
+addopts = "-m 'not lento'"

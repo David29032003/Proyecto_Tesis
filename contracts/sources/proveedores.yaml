@@ -1,0 +1,21 @@
+fuente: proveedores
+descripcion: proveedores individuales que ganaron items, con tipo de registro y ubicacion
+formato: xlsx
+archivos: CONOSCE_PROVEEDORES*_0.xlsx
+hojas: [CONOSCE, Sheet1]
+huellas:
+  446c1af800c7: 2018-2019, hoja CONOSCE, RUC como 'RUC PROVEEDOR'
+  7ffe9d77b1b8: 2020-2026, hoja Sheet1, RUC como COL_1
+renombrar:
+  RUC PROVEEDOR: RUC_PROVEEDOR
+  COL_1: RUC_PROVEEDOR
+columnas: [RUC_PROVEEDOR, PROVEEDOR, ORIGEN, DEPARTAMENTO, PROVINCIA, DISTRITO, REGISTRO,
+           D_FEC_INICIOVIGENCIA, D_FEC_FINVIGENCIA]
+llave: [RUC_PROVEEDOR, REGISTRO]
+fechas:
+  D_FEC_INICIOVIGENCIA: [iso, dmy]
+  D_FEC_FINVIGENCIA: [iso, dmy]
+numeros: []
+codigos:
+  RUC_PROVEEDOR: '[A-Z]?\d+'
+datos_personales: [PROVEEDOR]
