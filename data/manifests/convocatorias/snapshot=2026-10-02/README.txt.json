@@ -1,0 +1,18 @@
+{
+  "fuente": "convocatorias",
+  "snapshot": "2026-10-02",
+  "archivo": "README.txt",
+  "ruta": "data/bronze/convocatorias/snapshot=2026-10-02/README.txt",
+  "url_origen": "(texto copiado de la pagina del portal)",
+  "pagina_portal": "https://bi.seace.gob.pe/pentaho/api/repos/%3Apublic%3Aportal%3Adataset.html/content?userid=public&password=key&pagina=convocatorias",
+  "url_verificada_en": "2026-10-11",
+  "fecha_descarga": "2026-10-02T20:59:06-05:00",
+  "bytes": 280,
+  "sha256": "8405405d630a5bf493b28939860caaedba96970cb7178356146ab2382861790d",
+  "formato": "texto",
+  "filas": "",
+  "columnas": "",
+  "huella_esquema": "",
+  "paginas": "",
+  "version_script": "bronze_manifest.py v1"
+}

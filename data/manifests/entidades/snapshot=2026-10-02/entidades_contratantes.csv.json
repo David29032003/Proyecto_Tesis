@@ -1,0 +1,18 @@
+{
+  "fuente": "entidades",
+  "snapshot": "2026-10-02",
+  "archivo": "entidades_contratantes.csv",
+  "ruta": "data/bronze/entidades/snapshot=2026-10-02/entidades_contratantes.csv",
+  "url_origen": "https://conosce.osce.gob.pe/buscador/assets/67ae6c4a/reportes/entidadescontratantes/entidades_contratantes.csv",
+  "pagina_portal": "https://bi.seace.gob.pe/pentaho/api/repos/%3Apublic%3Aportal%3Adataset.html/content?userid=public&password=key&pagina=entidades",
+  "url_verificada_en": "2026-10-11",
+  "fecha_descarga": "2026-10-02T20:53:18-05:00",
+  "bytes": 377660,
+  "sha256": "2e4c98cdeb71ed4c8d024af36533c78f894ea27e65cfafd1104cdbf2383a5eb6",
+  "formato": "texto",
+  "filas": 3364,
+  "columnas": 9,
+  "huella_esquema": "bed3e2341d4f",
+  "paginas": "",
+  "version_script": "bronze_manifest.py v1"
+}

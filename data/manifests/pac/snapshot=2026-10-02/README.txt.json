@@ -1,0 +1,18 @@
+{
+  "fuente": "pac",
+  "snapshot": "2026-10-02",
+  "archivo": "README.txt",
+  "ruta": "data/bronze/pac/snapshot=2026-10-02/README.txt",
+  "url_origen": "(texto copiado de la pagina del portal)",
+  "pagina_portal": "https://bi.seace.gob.pe/pentaho/api/repos/%3Apublic%3Aportal%3Adataset.html/content?userid=public&password=key&pagina=pac",
+  "url_verificada_en": "2026-10-11",
+  "fecha_descarga": "2026-10-02T20:59:47-05:00",
+  "bytes": 197,
+  "sha256": "c10755a02481b0f9c00e79a146c1b398b6f807c300e892839377a0bbf4bcdd45",
+  "formato": "texto",
+  "filas": "",
+  "columnas": "",
+  "huella_esquema": "",
+  "paginas": "",
+  "version_script": "bronze_manifest.py v1"
+}

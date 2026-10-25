@@ -1,0 +1,18 @@
+{
+  "fuente": "sanciones",
+  "snapshot": "2026-10-18",
+  "archivo": "inhabilitaciones_judiciales.csv",
+  "ruta": "data/bronze/sanciones/snapshot=2026-10-18/inhabilitaciones_judiciales.csv",
+  "url_origen": "https://conosce.osce.gob.pe/buscador/assets/67ae6c4a/reportes/inhabilitaciones/inhabilitaciones_judiciales.csv",
+  "pagina_portal": "https://bi.seace.gob.pe/pentaho/api/repos/%3Apublic%3Aportal%3Adataset.html/content?userid=public&password=key&pagina=penalidades",
+  "url_verificada_en": "2026-10-11",
+  "fecha_descarga": "2026-10-18T14:16:54-05:00",
+  "bytes": 4319,
+  "sha256": "310036b1b5144147622aa2f1ef7bb0544995709e0fc84489e0c469f7b1855bc2",
+  "formato": "texto",
+  "filas": 24,
+  "columnas": 7,
+  "huella_esquema": "02c15e69b8fe",
+  "paginas": "",
+  "version_script": "bronze_manifest.py v1"
+}

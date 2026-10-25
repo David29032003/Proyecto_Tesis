@@ -1,0 +1,18 @@
+{
+  "fuente": "nulos",
+  "snapshot": "2026-10-18",
+  "archivo": "CONOSCE_NULOS2026_0.xlsx",
+  "ruta": "data/bronze/nulos/snapshot=2026-10-18/CONOSCE_NULOS2026_0.xlsx",
+  "url_origen": "https://conosce.osce.gob.pe/buscador/assets/67ae6c4a/reportes/nulos/2026/CONOSCE_NULOS2026_0.xlsx",
+  "pagina_portal": "https://bi.seace.gob.pe/pentaho/api/repos/%3Apublic%3Aportal%3Adataset.html/content?userid=public&password=key&pagina=nulos",
+  "url_verificada_en": "2026-10-11",
+  "fecha_descarga": "2026-10-18T14:05:11-05:00",
+  "bytes": 776528,
+  "sha256": "3e9fc29a895078e8bd05772dc861047aed2380c5f0c93ce1ded45a035d591065",
+  "formato": "xlsx (zip)",
+  "filas": 3406,
+  "columnas": 26,
+  "huella_esquema": "6057682f0dab",
+  "paginas": "",
+  "version_script": "bronze_manifest.py v1"
+}

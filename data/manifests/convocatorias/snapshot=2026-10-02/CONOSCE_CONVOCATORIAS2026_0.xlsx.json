@@ -1,0 +1,18 @@
+{
+  "fuente": "convocatorias",
+  "snapshot": "2026-10-02",
+  "archivo": "CONOSCE_CONVOCATORIAS2026_0.xlsx",
+  "ruta": "data/bronze/convocatorias/snapshot=2026-10-02/CONOSCE_CONVOCATORIAS2026_0.xlsx",
+  "url_origen": "https://conosce.osce.gob.pe/buscador/assets/67ae6c4a/reportes/convocatorias/2026/CONOSCE_CONVOCATORIAS2026_0.xlsx",
+  "pagina_portal": "https://bi.seace.gob.pe/pentaho/api/repos/%3Apublic%3Aportal%3Adataset.html/content?userid=public&password=key&pagina=convocatorias",
+  "url_verificada_en": "2026-10-11",
+  "fecha_descarga": "2026-10-02T20:26:02-05:00",
+  "bytes": 9176913,
+  "sha256": "dce54c6a451b6facd73efbe2af323998ea98625bb63b773067568ed54f22cc81",
+  "formato": "xlsx (zip)",
+  "filas": 32335,
+  "columnas": 28,
+  "huella_esquema": "eb2576d0ba2f",
+  "paginas": "",
+  "version_script": "bronze_manifest.py v1"
+}

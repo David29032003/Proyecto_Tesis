@@ -1,0 +1,18 @@
+{
+  "fuente": "consorcios",
+  "snapshot": "2026-10-18",
+  "archivo": "CONOSCE_CONSORCIO2025_0.xlsx",
+  "ruta": "data/bronze/consorcios/snapshot=2026-10-18/CONOSCE_CONSORCIO2025_0.xlsx",
+  "url_origen": "https://conosce.osce.gob.pe/buscador/assets/67ae6c4a/reportes/consorcios/2025/CONOSCE_CONSORCIO2025_0.xlsx",
+  "pagina_portal": "https://bi.seace.gob.pe/pentaho/api/repos/%3Apublic%3Aportal%3Adataset.html/content?userid=public&password=key&pagina=proveedores",
+  "url_verificada_en": "2026-10-11",
+  "fecha_descarga": "2026-10-18T14:07:21-05:00",
+  "bytes": 1159303,
+  "sha256": "fde483c6e00a36a6026fcea4898ef4027c6a84aa05bf1c0462ccf95f52961f6f",
+  "formato": "xlsx (zip)",
+  "filas": 27992,
+  "columnas": 5,
+  "huella_esquema": "7811d7cee54b",
+  "paginas": "",
+  "version_script": "bronze_manifest.py v1"
+}

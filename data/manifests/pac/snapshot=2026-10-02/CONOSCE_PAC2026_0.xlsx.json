@@ -1,0 +1,18 @@
+{
+  "fuente": "pac",
+  "snapshot": "2026-10-02",
+  "archivo": "CONOSCE_PAC2026_0.xlsx",
+  "ruta": "data/bronze/pac/snapshot=2026-10-02/CONOSCE_PAC2026_0.xlsx",
+  "url_origen": "https://conosce.osce.gob.pe/buscador/assets/67ae6c4a/reportes/pac/2026/CONOSCE_PAC2026_0.xlsx",
+  "pagina_portal": "https://bi.seace.gob.pe/pentaho/api/repos/%3Apublic%3Aportal%3Adataset.html/content?userid=public&password=key&pagina=pac",
+  "url_verificada_en": "2026-10-11",
+  "fecha_descarga": "2026-10-02T20:24:25-05:00",
+  "bytes": 11904544,
+  "sha256": "283193b7218417f38687e8d50e947e09977ede28c6f5cc22273298dcd82f73f3",
+  "formato": "xlsx (zip)",
+  "filas": 67223,
+  "columnas": 23,
+  "huella_esquema": "63499f8a7017",
+  "paginas": "",
+  "version_script": "bronze_manifest.py v1"
+}

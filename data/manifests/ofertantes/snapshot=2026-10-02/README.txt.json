@@ -1,0 +1,18 @@
+{
+  "fuente": "ofertantes",
+  "snapshot": "2026-10-02",
+  "archivo": "README.txt",
+  "ruta": "data/bronze/ofertantes/snapshot=2026-10-02/README.txt",
+  "url_origen": "(texto copiado de la pagina del portal)",
+  "pagina_portal": "https://bi.seace.gob.pe/pentaho/api/repos/%3Apublic%3Aportal%3Adataset.html/content?userid=public&password=key&pagina=postores",
+  "url_verificada_en": "2026-10-11",
+  "fecha_descarga": "2026-10-02T20:57:15-05:00",
+  "bytes": 383,
+  "sha256": "442cb00fc2bc37dc0fb38b3fda0323d419d63ece5e20b8f38faa38a16e9d9df3",
+  "formato": "texto",
+  "filas": "",
+  "columnas": "",
+  "huella_esquema": "",
+  "paginas": "",
+  "version_script": "bronze_manifest.py v1"
+}

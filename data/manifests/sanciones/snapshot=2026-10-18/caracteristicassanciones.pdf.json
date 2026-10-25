@@ -1,0 +1,18 @@
+{
+  "fuente": "sanciones",
+  "snapshot": "2026-10-18",
+  "archivo": "caracteristicassanciones.pdf",
+  "ruta": "data/bronze/sanciones/snapshot=2026-10-18/caracteristicassanciones.pdf",
+  "url_origen": "https://conosce.osce.gob.pe/buscador/assets/67ae6c4a/reportes/caracteristicassanciones.pdf",
+  "pagina_portal": "https://bi.seace.gob.pe/pentaho/api/repos/%3Apublic%3Aportal%3Adataset.html/content?userid=public&password=key&pagina=penalidades",
+  "url_verificada_en": "2026-10-11",
+  "fecha_descarga": "2026-10-18T14:17:19-05:00",
+  "bytes": 211212,
+  "sha256": "00f393f288b72e169072098adbfda209c56facb83e8c587b696f348f07e34536",
+  "formato": "pdf",
+  "filas": "",
+  "columnas": "",
+  "huella_esquema": "",
+  "paginas": 2,
+  "version_script": "bronze_manifest.py v1"
+}

@@ -1,0 +1,18 @@
+{
+  "fuente": "proveedores",
+  "snapshot": "2026-10-02",
+  "archivo": "CONOSCE_PROVEEDORES2026_0.xlsx",
+  "ruta": "data/bronze/proveedores/snapshot=2026-10-02/CONOSCE_PROVEEDORES2026_0.xlsx",
+  "url_origen": "https://conosce.osce.gob.pe/buscador/assets/67ae6c4a/reportes/proveedores/2026/CONOSCE_PROVEEDORES2026_0.xlsx",
+  "pagina_portal": "https://bi.seace.gob.pe/pentaho/api/repos/%3Apublic%3Aportal%3Adataset.html/content?userid=public&password=key&pagina=proveedores",
+  "url_verificada_en": "2026-10-11",
+  "fecha_descarga": "2026-10-02T20:43:34-05:00",
+  "bytes": 1594177,
+  "sha256": "5ce7ca7ca6bc0d338d8c32608dd53c8582b290f8ceb21d65d1139da6a73cdcdd",
+  "formato": "xlsx (zip)",
+  "filas": 27195,
+  "columnas": 9,
+  "huella_esquema": "7ffe9d77b1b8",
+  "paginas": "",
+  "version_script": "bronze_manifest.py v1"
+}

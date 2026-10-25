@@ -1,0 +1,18 @@
+{
+  "fuente": "desiertos",
+  "snapshot": "2026-10-18",
+  "archivo": "CONOSCE_DESIERTOS2022_0.xlsx",
+  "ruta": "data/bronze/desiertos/snapshot=2026-10-18/CONOSCE_DESIERTOS2022_0.xlsx",
+  "url_origen": "https://conosce.osce.gob.pe/buscador/assets/67ae6c4a/reportes/desiertos/2022/CONOSCE_DESIERTOS2022_0.xlsx",
+  "pagina_portal": "https://bi.seace.gob.pe/pentaho/api/repos/%3Apublic%3Aportal%3Adataset.html/content?userid=public&password=key&pagina=desiertos",
+  "url_verificada_en": "2026-10-11",
+  "fecha_descarga": "2026-10-18T14:03:13-05:00",
+  "bytes": 4642620,
+  "sha256": "96b80bef0a1ab36ad4c2e4b112b4bfca199ef1412c4c5e4d6b68542cb7d08267",
+  "formato": "xlsx (zip)",
+  "filas": 17215,
+  "columnas": 26,
+  "huella_esquema": "6057682f0dab",
+  "paginas": "",
+  "version_script": "bronze_manifest.py v1"
+}

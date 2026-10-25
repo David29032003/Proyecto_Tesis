@@ -1,0 +1,18 @@
+{
+  "fuente": "adjudicaciones",
+  "snapshot": "2026-10-02",
+  "archivo": "CONOSCE_ADJUDICACIONES2026_0.xlsx",
+  "ruta": "data/bronze/adjudicaciones/snapshot=2026-10-02/CONOSCE_ADJUDICACIONES2026_0.xlsx",
+  "url_origen": "https://conosce.osce.gob.pe/buscador/assets/67ae6c4a/reportes/adjudicaciones/2026/CONOSCE_ADJUDICACIONES2026_0.xlsx",
+  "pagina_portal": "https://bi.seace.gob.pe/pentaho/api/repos/%3Apublic%3Aportal%3Adataset.html/content?userid=public&password=key&pagina=adjudicaciones",
+  "url_verificada_en": "2026-10-11",
+  "fecha_descarga": "2026-10-02T20:31:24-05:00",
+  "bytes": 10301049,
+  "sha256": "b7ddff3845544cc1c3e7b2655f82999d9462d36f6f838c561b00897635b4a941",
+  "formato": "xlsx (zip)",
+  "filas": 38988,
+  "columnas": 25,
+  "huella_esquema": "cc5bf70a3e06",
+  "paginas": "",
+  "version_script": "bronze_manifest.py v1"
+}

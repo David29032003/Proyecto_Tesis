@@ -1,0 +1,18 @@
+{
+  "fuente": "remype",
+  "snapshot": "2026-10-02",
+  "archivo": "Remype_fa_060820118.pdf",
+  "ruta": "data/bronze/remype/snapshot=2026-10-02/Remype_fa_060820118.pdf",
+  "url_origen": "",
+  "pagina_portal": "",
+  "url_verificada_en": "",
+  "fecha_descarga": "2026-10-02T21:30:24-05:00",
+  "bytes": 236343053,
+  "sha256": "5f675461043b1696284690099bf9b7098d607ace2a80e9505477d0b06167d5ee",
+  "formato": "pdf",
+  "filas": "",
+  "columnas": "",
+  "huella_esquema": "",
+  "paginas": 5072,
+  "version_script": "bronze_manifest.py v1"
+}

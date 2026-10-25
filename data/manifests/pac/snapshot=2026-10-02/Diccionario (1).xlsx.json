@@ -1,0 +1,18 @@
+{
+  "fuente": "pac",
+  "snapshot": "2026-10-02",
+  "archivo": "Diccionario (1).xlsx",
+  "ruta": "data/bronze/pac/snapshot=2026-10-02/Diccionario (1).xlsx",
+  "url_origen": "https://tinyurl.com/conoscediccionarioopendata",
+  "pagina_portal": "https://bi.seace.gob.pe/pentaho/api/repos/%3Apublic%3Aportal%3Adataset.html/content?userid=public&password=key&pagina=pac",
+  "url_verificada_en": "2026-10-11",
+  "fecha_descarga": "2026-10-02T20:59:28-05:00",
+  "bytes": 52171,
+  "sha256": "98144d6743e54a69a101c0e07dd9542a1848f722d96b6f6cb42bf287395837f4",
+  "formato": "xlsx (zip)",
+  "filas": "",
+  "columnas": "22 hojas",
+  "huella_esquema": "",
+  "paginas": "",
+  "version_script": "bronze_manifest.py v1"
+}

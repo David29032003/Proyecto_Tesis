@@ -1,0 +1,18 @@
+{
+  "fuente": "ofertantes",
+  "snapshot": "2026-10-02",
+  "archivo": "CONOSCE_POSTOR2022_0.xlsx",
+  "ruta": "data/bronze/ofertantes/snapshot=2026-10-02/CONOSCE_POSTOR2022_0.xlsx",
+  "url_origen": "https://conosce.osce.gob.pe/buscador/assets/67ae6c4a/reportes/postor/2022/CONOSCE_POSTOR2022_0.xlsx",
+  "pagina_portal": "https://bi.seace.gob.pe/pentaho/api/repos/%3Apublic%3Aportal%3Adataset.html/content?userid=public&password=key&pagina=postores",
+  "url_verificada_en": "2026-10-11",
+  "fecha_descarga": "2026-10-02T20:39:45-05:00",
+  "bytes": 9935401,
+  "sha256": "31b4a12cc200f46076e220aaef3727f4841c95999d132b3847afb4b44c8ebe68",
+  "formato": "xlsx (zip)",
+  "filas": 199251,
+  "columnas": 6,
+  "huella_esquema": "6b44abe7afbc",
+  "paginas": "",
+  "version_script": "bronze_manifest.py v1"
+}

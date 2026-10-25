@@ -1,0 +1,18 @@
+{
+  "fuente": "sanciones",
+  "snapshot": "2026-10-18",
+  "archivo": "sancionados_multa.csv",
+  "ruta": "data/bronze/sanciones/snapshot=2026-10-18/sancionados_multa.csv",
+  "url_origen": "https://conosce.osce.gob.pe/buscador/assets/67ae6c4a/reportes/sancionados/sancionados_multa.csv",
+  "pagina_portal": "https://bi.seace.gob.pe/pentaho/api/repos/%3Apublic%3Aportal%3Adataset.html/content?userid=public&password=key&pagina=penalidades",
+  "url_verificada_en": "2026-10-11",
+  "fecha_descarga": "2026-10-18T14:16:20-05:00",
+  "bytes": 895155,
+  "sha256": "a445532cb82544db206b60a20f807f14c1d44b5bb283a75f1e714951c583d1ea",
+  "formato": "texto",
+  "filas": 4124,
+  "columnas": 9,
+  "huella_esquema": "1f334253389d",
+  "paginas": "",
+  "version_script": "bronze_manifest.py v1"
+}

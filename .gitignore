@@ -1,0 +1,22 @@
+# datos: no se versionan porque el portal no declara licencia (docs/fase0/condiciones_uso.md).
+# solo se versionan el codigo, los contratos y los manifests.
+data/bronze/
+data/staging/
+data/silver/
+data/cache/
+
+# dbt
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+logs/
+
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+
+# archivos temporales de office
+~$*
