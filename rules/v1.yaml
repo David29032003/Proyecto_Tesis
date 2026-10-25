@@ -1,0 +1,70 @@
+# reglas de elegibilidad, version v1 (ADR-006). la misma lista se usa al evaluar y al servir.
+#
+# cada regla tiene:
+#   rule_id      nombre corto y estable
+#   tipo         dura (quita el candidato) o blanda (solo entra al ranker como feature)
+#   nivel        item (depende solo del item), proveedor (depende solo del proveedor) o par
+#   fuente       tabla de plata de donde sale el dato
+#   vigencia     desde cuando el dato existe as-of; antes de esa fecha la regla no se aplica
+#   reason_code  lo que se registra cuando la regla quita un candidato
+#   como         donde esta implementada
+# las reglas duras de item ya estan dentro de items_abiertos(t) (pipelines/asof.sql).
+
+version: v1
+fecha: 2026-10-25
+reglas:
+  - rule_id: item_abierto
+    tipo: dura
+    nivel: item
+    fuente: items (visible_desde, abierto_hasta)
+    vigencia: siempre
+    reason_code: ITEM_NO_ABIERTO
+    como: "items_abiertos(t): visible_desde <= t <= abierto_hasta"
+
+  - rule_id: proceso_competitivo
+    tipo: dura
+    nivel: item
+    fuente: items.competitivo (seeds/familias_proceso.csv)
+    vigencia: siempre
+    reason_code: PROCESO_NO_COMPETITIVO
+    como: "items_abiertos(t): competitivo"
+
+  - rule_id: bien_o_servicio
+    tipo: dura
+    nivel: item
+    fuente: items.objeto
+    vigencia: siempre
+    reason_code: OBJETO_FUERA_DE_ALCANCE
+    como: "items_abiertos(t): objeto in (Bien, Servicio)"
+
+  - rule_id: no_impedido
+    tipo: dura
+    nivel: proveedor
+    fuente: sanciones (inhabilitacion del tribunal, multa con suspension, inhabilitacion judicial)
+    vigencia: sanciones_verificables_desde()
+    reason_code: PROVEEDOR_IMPEDIDO
+    como: "sancionados_asof(t); antes de la vigencia el resultado es no_verificable y no quita candidatos"
+
+  - rule_id: rnp_vigente
+    tipo: dura
+    nivel: proveedor
+    fuente: ninguna (no hay descarga masiva ni historia del RNP)
+    vigencia: nunca
+    reason_code: RNP_NO_VERIFICABLE
+    como: "no se aplica; se registra como no_verificable"
+
+  - rule_id: distancia
+    tipo: blanda
+    nivel: par
+    fuente: items.departamento y departamento principal del proveedor as-of t
+    vigencia: siempre
+    reason_code: null
+    como: "features de geografia del ranker"
+
+  - rule_id: monto_frente_al_historial
+    tipo: blanda
+    nivel: par
+    fuente: items.monto_referencial_soles y montos de sus ofertas conocidas en t
+    vigencia: siempre
+    reason_code: null
+    como: "features de monto del ranker"
