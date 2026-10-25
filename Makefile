@@ -1,7 +1,7 @@
 # comandos del proyecto. en windows make viene de winget (GnuWin32.Make); sin make se corre cada linea a mano.
 PY = python
 
-.PHONY: verificar ingesta plata contratos test test-determinismo todo lock
+.PHONY: verificar ingesta plata contratos test test-determinismo todo lock oro texto features baselines m2 ablacion m3 sensibilidad modelos reporte evaluacion
 
 # revisa que ningun archivo de bronze haya cambiado
 verificar:
@@ -28,6 +28,49 @@ test-determinismo:
 	$(PY) -m pytest -m lento
 
 todo: verificar ingesta plata test
+
+# ---- fases 2 y 3 (docs/adr/ADR-010-protocolo-evaluacion.md)
+
+# plata -> oro: candidatos, interacciones, items versionados, consultas, elegibilidad y perfiles (~3 min)
+oro:
+	$(PY) pipelines/oro.py
+
+# tf-idf, grupos de rubro y svd, ajustados con items anteriores al primer corte (~1 min)
+texto:
+	$(PY) ml/texto.py
+
+# features proveedor x item de cada lunes con consultas (~15 min la primera vez)
+features:
+	$(PY) ml/features.py
+
+# referencias, M0 y M1 (fase 2)
+baselines:
+	$(PY) ml/experimento.py baselines
+
+# LightGBM LambdaRank y criterio de la fase 3
+m2:
+	$(PY) ml/experimento.py m2
+
+# M2 sin cada familia de features
+ablacion:
+	$(PY) ml/experimento.py ablacion
+
+# dos torres y criterio del ADR-007
+m3:
+	$(PY) ml/experimento.py m3
+
+# M2 con la regla de consorcios v2 (ADR-005)
+sensibilidad:
+	$(PY) ml/features.py --regla v2
+	$(PY) ml/experimento.py sensibilidad
+
+modelos: baselines m2 ablacion m3
+
+# tablas de resultados para docs/fase2 y docs/fase3
+reporte:
+	$(PY) ml/reporte.py
+
+evaluacion: oro texto features modelos reporte
 
 # versiones exactas de las dependencias instaladas
 lock:

@@ -16,6 +16,12 @@ dependencies = [
     "dbt-duckdb==1.11.0",
     "pandera==0.35.0",
     "pytest==8.4.2",
+    # fases 2 y 3
+    "scipy==1.15.3",
+    "scikit-learn==1.7.1",
+    "joblib==1.5.1",
+    "lightgbm==4.6.0",
+    "torch==2.9.0",
 ]
 
 [project.optional-dependencies]

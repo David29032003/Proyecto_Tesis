@@ -1,7 +1,8 @@
-# valida las tablas de plata contra su contrato con pandera
+# valida las tablas de plata (y de oro) contra su contrato con pandera
 #
-# uso: python pipelines/contratos.py            todas las tablas
+# uso: python pipelines/contratos.py            todas las tablas de plata
 #      python pipelines/contratos.py items      una tabla
+#      pipelines/oro.py lo llama con contracts/gold/_gold.yml y data/gold
 #
 # el contrato es dbt/models/silver/_silver.yml, el mismo archivo que usa dbt para sus pruebas. de ahi salen:
 #   - las columnas exactas y en orden (asi no se cuela una columna de mas, por ejemplo un nombre de persona)
@@ -26,8 +27,8 @@ TIPOS = {"varchar": pa.string(), "bigint": pa.int64(), "integer": pa.int32(), "b
          "double": pa.float64(), "date": pa.date32(), "timestamp": pa.timestamp("us")}
 
 
-def leer_contratos():
-    with open(CONTRATO, encoding="utf-8") as f:
+def leer_contratos(ruta=CONTRATO):
+    with open(ruta, encoding="utf-8") as f:
         return {m["name"]: m for m in yaml.safe_load(f)["models"]}
 
 
@@ -65,9 +66,9 @@ def validar(tabla, modelo, carpeta, bloque=500_000):
     return {"tabla": tabla, "filas": filas, "errores": errores}
 
 
-def main(tablas=None, carpeta=None):
+def main(tablas=None, carpeta=None, contrato=CONTRATO):
     carpeta = carpeta or os.path.join(RAIZ, "data", "silver")
-    contratos = leer_contratos()
+    contratos = leer_contratos(contrato)
     resultados = []
     for tabla in tablas or sorted(contratos):
         r = validar(tabla, contratos[tabla], carpeta)

@@ -1,0 +1,72 @@
+# metricas de ranking (ml/evaluacion.py) sobre casos chicos calculados a mano
+import os, sys
+
+import numpy as np
+import pandas as pd
+import pytest
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(RAIZ, "ml"))
+import evaluacion as ev  # noqa: E402
+
+
+def lunes_de_juguete(etiquetas, gano=None):
+    # una fila por (consulta, candidato), ordenadas por qi y ci, como los archivos de features
+    etiquetas = np.asarray(etiquetas)
+    nq, nc = etiquetas.shape
+    return pd.DataFrame({"qi": np.repeat(np.arange(nq), nc), "ci": np.tile(np.arange(nc), nq),
+                         "actor_id": np.repeat([f"a{q}" for q in range(nq)], nc),
+                         "label": etiquetas.ravel(), "gano": (np.zeros_like(etiquetas) if gano is None else np.asarray(gano)).ravel()})
+
+
+def test_ndcg_perfecto_y_peor():
+    df = lunes_de_juguete([[1, 0, 0, 0]] * 2)
+    perfecto = np.tile([4.0, 3, 2, 1], 2)
+    m, _ = ev.metricas_lunes(df, perfecto)
+    assert m["ndcg@10"].tolist() == [1.0, 1.0]
+    m, _ = ev.metricas_lunes(df, np.tile([1.0, 2, 3, 4], 2))
+    # el positivo queda cuarto: 1 / log2(5)
+    assert m["ndcg@10"].iloc[0] == pytest.approx(1 / np.log2(5))
+    assert m["hitrate@10"].iloc[0] == 1.0
+
+
+def test_precision_recall_y_map():
+    df = lunes_de_juguete([[1, 0, 1, 0, 0, 0]])
+    m, _ = ev.metricas_lunes(df, np.array([6.0, 5, 4, 3, 2, 1]))
+    assert m["precision@5"].iloc[0] == pytest.approx(2 / 5)
+    assert m["recall@5"].iloc[0] == pytest.approx(1.0)
+    # posiciones 1 y 3: (1/1 + 2/3) / 2
+    assert m["map@10"].iloc[0] == pytest.approx((1 + 2 / 3) / 2)
+
+
+def test_empates_se_rompen_por_orden_de_candidato():
+    df = lunes_de_juguete([[0, 1, 0]])
+    m, top = ev.metricas_lunes(df, np.zeros(3))
+    assert top[0].tolist() == [0, 1, 2]
+    assert m["ndcg@10"].iloc[0] == pytest.approx(1 / np.log2(3))
+
+
+def test_ndcg_con_ganancia_de_gano():
+    df = lunes_de_juguete([[1, 1, 0]], gano=[[0, 1, 0]])
+    # el ganado (ganancia 2) arriba es lo ideal
+    assert ev.metricas_lunes(df, np.array([1.0, 2, 0]))[0]["ndcg_gano@10"].iloc[0] == pytest.approx(1.0)
+    assert ev.metricas_lunes(df, np.array([2.0, 1, 0]))[0]["ndcg_gano@10"].iloc[0] < 1.0
+
+
+def test_lunes_incompleto_falla():
+    df = lunes_de_juguete([[1, 0], [0, 1]]).iloc[:-1]
+    with pytest.raises(ValueError):
+        ev.metricas_lunes(df, np.zeros(3))
+
+
+def test_gini():
+    assert ev.gini([1, 1, 1, 1]) == pytest.approx(0.0)
+    assert ev.gini([0, 0, 0, 10]) == pytest.approx(0.75)
+
+
+def test_bootstrap_por_grupo():
+    r = ev.bootstrap([1.0, 1.0, 0.0, 0.0], ["a", "a", "b", "b"], B=500)
+    assert r["media"] == 0.5 and r["n_proveedores"] == 2
+    assert r["ic95"][0] <= 0.5 <= r["ic95"][1]
+    r = ev.bootstrap([0.3] * 10, list("abcdefghij"), B=200)
+    assert r["ic95"] == pytest.approx([0.3, 0.3])

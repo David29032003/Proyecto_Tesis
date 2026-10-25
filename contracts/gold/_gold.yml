@@ -1,0 +1,157 @@
+# contratos de la capa oro (informe, seccion 7.1). mismo formato que dbt/models/silver/_silver.yml:
+# pipelines/oro.py valida tipos, nulos, valores permitidos y columnas exactas con pandera (pipelines/contratos.py)
+# y la unicidad de la llave con duckdb.
+#
+# en cada tabla, meta dice el grano, la llave, de donde sale y como se usa en el lunes t.
+
+version: 2
+
+models:
+  - name: candidatos
+    description: gold_candidate_sets. items candidatos de cada lunes (ADR-004), iguales para todos los proveedores
+    meta:
+      grano: un item candidato en un lunes
+      llave: candidato_key
+      fuentes: [items_abiertos(t)]
+      temporal: el conjunto de una consulta (actor, t) es este conjunto menos lo que quitan las reglas de proveedor (elegibilidad)
+    columns:
+      - {name: candidato_key, data_type: varchar, data_tests: [not_null]}
+      - {name: lunes, data_type: date, data_tests: [not_null]}
+      - {name: item_key, data_type: varchar, data_tests: [not_null]}
+      - {name: visible_desde, data_type: date, data_tests: [not_null]}
+      - {name: abierto_hasta, data_type: date, data_tests: [not_null]}
+      - {name: rule_version, data_type: varchar, data_tests: [not_null, {accepted_values: {arguments: {values: ['v1']}}}]}
+      - name: candidate_source
+        data_type: varchar
+        description: solo para trazar; sale del resultado del proceso y no se usa como feature
+        data_tests: [not_null, {accepted_values: {arguments: {values: ['convocatorias', 'desiertos', 'nulos']}}}]
+      - {name: source_snapshot, data_type: date, data_tests: [not_null]}
+
+  - name: interacciones
+    description: gold_interactions. postulo y gano, con la regla de atribucion de consorcios (ADR-005)
+    meta:
+      grano: un actor, un item, un nivel y un consorcio (vacio si fue con su propio RUC)
+      llave: interaccion_key
+      fuentes: [ofertas, adjudicaciones, consorcio_integrantes]
+      temporal: en el lunes t solo se puede usar si conocida_desde <= t. regla v1 = filas v1; regla v2 = filas v1 y v2
+    columns:
+      - {name: interaccion_key, data_type: varchar, data_tests: [not_null]}
+      - {name: actor_id, data_type: varchar, data_tests: [not_null]}
+      - {name: item_key, data_type: varchar, data_tests: [not_null]}
+      - name: nivel
+        data_type: varchar
+        data_tests: [not_null, {accepted_values: {arguments: {values: ['postulo', 'gano', 'postulo_en_consorcio', 'gano_en_consorcio']}}}]
+      - {name: peso, data_type: double, data_tests: [not_null]}
+      - {name: consorcio_actor_id, data_type: varchar}
+      - {name: attribution_rule, data_type: varchar, data_tests: [not_null, {accepted_values: {arguments: {values: ['v1', 'v2']}}}]}
+      - {name: event_time, data_type: date, data_tests: [not_null]}
+      - {name: conocida_desde, data_type: date, data_tests: [not_null]}
+      - {name: source_archivo, data_type: varchar, data_tests: [not_null]}
+      - {name: source_snapshot, data_type: date, data_tests: [not_null]}
+
+  - name: items_versionados
+    description: gold_items_versioned. una version observable de una oportunidad; convocatoria (producto B) o PAC (producto A)
+    meta:
+      grano: una version de una oportunidad
+      llave: version_key
+      fuentes: [items, pac_lineas]
+      temporal: visible en t si valid_from <= t y (valid_to vacio o t < valid_to); nunca mezclar source_type (ADR-003)
+    columns:
+      - {name: version_key, data_type: varchar, data_tests: [not_null]}
+      - {name: item_key, data_type: varchar, data_tests: [not_null]}
+      - {name: source_type, data_type: varchar, data_tests: [not_null, {accepted_values: {arguments: {values: ['convocatoria', 'pac']}}}]}
+      - {name: source_id, data_type: varchar, data_tests: [not_null]}
+      - {name: valid_from, data_type: date, data_tests: [not_null]}
+      - {name: valid_to, data_type: date}
+      - {name: observed_at, data_type: date, data_tests: [not_null]}
+      - {name: objeto, data_type: varchar, data_tests: [not_null]}
+      - {name: familia_proceso, data_type: varchar}
+      - {name: codigo_entidad, data_type: varchar, data_tests: [not_null]}
+      - {name: departamento, data_type: varchar}
+      - {name: provincia, data_type: varchar}
+      - {name: distrito, data_type: varchar}
+      - {name: cubso, data_type: varchar}
+      - {name: descripcion, data_type: varchar}
+      - {name: monto_visible, data_type: double}
+      - {name: moneda, data_type: varchar}
+      - {name: plazo_visible, data_type: date}
+      - {name: estado_visible, data_type: varchar, data_tests: [not_null, {accepted_values: {arguments: {values: ['convocado', 'planificado']}}}]}
+      - {name: source_archivo, data_type: varchar, data_tests: [not_null]}
+      - {name: source_snapshot, data_type: date, data_tests: [not_null]}
+      - {name: source_sha256, data_type: varchar, data_tests: [not_null]}
+
+  - name: consultas
+    description: consultas (proveedor, lunes) de evaluacion y de entrenamiento, con la muestra determinista del ADR-010
+    meta:
+      grano: una consulta en un rol
+      llave: consulta_key
+      fuentes: [items_abiertos(t), ofertas, actores, sancionados_asof(t), perfiles]
+      temporal: n_positivos y n_ganados son resultados y solo sirven para evaluar; los segmentos salen del perfil as-of
+    columns:
+      - {name: consulta_key, data_type: varchar, data_tests: [not_null]}
+      - {name: query_id, data_type: varchar, data_tests: [not_null]}
+      - {name: rol, data_type: varchar, data_tests: [not_null, {accepted_values: {arguments: {values: ['evaluacion', 'entrenamiento']}}}]}
+      - {name: actor_id, data_type: varchar, data_tests: [not_null]}
+      - {name: lunes, data_type: date, data_tests: [not_null]}
+      - {name: corte, data_type: varchar, data_tests: [{accepted_values: {arguments: {values: ['V', 'C1', 'C2', 'C3', 'C4']}}}]}
+      - {name: orden_muestra, data_type: integer, data_tests: [not_null]}
+      - {name: n_activos_lunes, data_type: integer, data_tests: [not_null]}
+      - {name: n_candidatos, data_type: integer, data_tests: [not_null]}
+      - {name: n_positivos, data_type: integer, data_tests: [not_null]}
+      - {name: n_ganados, data_type: integer, data_tests: [not_null]}
+      - {name: con_historial, data_type: boolean, data_tests: [not_null]}
+      - {name: actividad, data_type: varchar, data_tests: [not_null, {accepted_values: {arguments: {values: ['sin_historial', '1-4', '5-49', '50+']}}}]}
+      - {name: mype_estado, data_type: varchar, data_tests: [not_null, {accepted_values: {arguments: {values: ['acreditada', 'no_mype_por_ventas', 'sin_informacion']}}}]}
+      - {name: region, data_type: varchar, data_tests: [not_null, {accepted_values: {arguments: {values: ['lima_callao', 'resto', 'sin_historial']}}}]}
+
+  - name: elegibilidad
+    description: gold_eligibility_asof. cada regla de nivel proveedor de rules/v1.yaml para el proveedor de cada consulta
+    meta:
+      grano: un proveedor, un lunes y una regla
+      llave: elegibilidad_key
+      fuentes: [rules/v1.yaml, sancionados_asof(t)]
+      temporal: las reglas de item ya estan en candidatos; las de proveedor se evaluan as-of t
+    columns:
+      - {name: elegibilidad_key, data_type: varchar, data_tests: [not_null]}
+      - {name: actor_id, data_type: varchar, data_tests: [not_null]}
+      - {name: lunes, data_type: date, data_tests: [not_null]}
+      - {name: rule_id, data_type: varchar, data_tests: [not_null, {accepted_values: {arguments: {values: ['no_impedido', 'rnp_vigente']}}}]}
+      - {name: rule_version, data_type: varchar, data_tests: [not_null]}
+      - {name: tipo, data_type: varchar, data_tests: [not_null]}
+      - {name: resultado, data_type: varchar, data_tests: [not_null, {accepted_values: {arguments: {values: ['cumple', 'no_cumple', 'no_verificable']}}}]}
+      - {name: reason_code, data_type: varchar}
+      - {name: fuente, data_type: varchar, data_tests: [not_null]}
+      - {name: verificable_desde, data_type: date}
+
+  - name: perfiles
+    description: gold_provider_profile_asof. perfil del proveedor de cada consulta, solo con lo conocido en t (regla v1)
+    meta:
+      grano: un proveedor en un lunes
+      llave: perfil_key
+      fuentes: [ofertas_conocidas(t), adjudicaciones_conocidas(t), mype_asof(t), items]
+      temporal: todo sale de interacciones con conocida_desde <= t y de acreditaciones REMYPE anteriores a t
+    columns:
+      - {name: perfil_key, data_type: varchar, data_tests: [not_null]}
+      - {name: actor_id, data_type: varchar, data_tests: [not_null]}
+      - {name: lunes, data_type: date, data_tests: [not_null]}
+      - {name: n_ofertas, data_type: integer, data_tests: [not_null]}
+      - {name: n_ofertas_365, data_type: integer, data_tests: [not_null]}
+      - {name: n_ganadas, data_type: integer, data_tests: [not_null]}
+      - {name: n_ganadas_365, data_type: integer, data_tests: [not_null]}
+      - {name: dias_desde_ultima, data_type: integer}
+      - {name: antiguedad_dias, data_type: integer}
+      - {name: n_cubso, data_type: integer, data_tests: [not_null]}
+      - {name: n_entidades, data_type: integer, data_tests: [not_null]}
+      - {name: n_departamentos, data_type: integer, data_tests: [not_null]}
+      - {name: departamento_principal, data_type: varchar}
+      - {name: provincia_principal, data_type: varchar}
+      - {name: monto_log_mediana, data_type: double}
+      - {name: monto_log_p10, data_type: double}
+      - {name: monto_log_p90, data_type: double}
+      - {name: frac_bienes, data_type: double}
+      - {name: adjudicado_365_soles, data_type: double, data_tests: [not_null]}
+      - {name: mype_estado, data_type: varchar, data_tests: [not_null, {accepted_values: {arguments: {values: ['acreditada', 'no_mype_por_ventas', 'sin_informacion']}}}]}
+      - {name: mype_condicion, data_type: varchar, data_tests: [{accepted_values: {arguments: {values: ['MICRO', 'PEQUEÑA']}}}]}
+      - {name: con_historial, data_type: boolean, data_tests: [not_null]}
+      - {name: actividad, data_type: varchar, data_tests: [not_null]}
+      - {name: region, data_type: varchar, data_tests: [not_null]}

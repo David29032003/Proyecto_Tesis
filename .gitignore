@@ -4,6 +4,8 @@ data/bronze/
 data/staging/
 data/silver/
 data/cache/
+data/gold/
+data/experimentos/
 
 # dbt
 dbt/target/
