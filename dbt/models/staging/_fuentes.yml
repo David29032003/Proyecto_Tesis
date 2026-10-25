@@ -1,0 +1,34 @@
+version: 2
+
+sources:
+  - name: staging
+    description: parquet de staging que escribe pipelines/ingesta.py (todo como texto, una carpeta por snapshot)
+    meta:
+      external_location: "read_parquet('data/staging/{name}/*/*.parquet', union_by_name = true)"
+    tables:
+      - name: convocatorias
+      - name: desiertos
+      - name: nulos
+      - name: ofertantes
+      - name: adjudicaciones
+      - name: proveedores
+      - name: consorcios
+      - name: entidades
+      - name: pac
+      - name: sanciones
+      - name: remype
+
+  - name: derivados
+    description: tablas de apoyo hechas en python antes de dbt
+    tables:
+      - name: textos_reparados
+        description: texto original con '¿' -> texto reparado (pipelines/reparar_texto.py)
+        meta:
+          external_location: "read_parquet('data/staging/_derivados/textos_reparados.parquet')"
+
+  - name: manifests
+    tables:
+      - name: bronze_manifest
+        description: una fila por archivo de bronze con su sha-256 (pipelines/bronze_manifest.py)
+        meta:
+          external_location: "read_csv('data/manifests/bronze_manifest.csv', header = true, all_varchar = true)"

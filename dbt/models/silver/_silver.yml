@@ -1,0 +1,348 @@
+# contratos de la capa plata. dbt corre las pruebas (data_tests) y pipelines/contratos.py arma con este mismo
+# archivo los esquemas de pandera (tipo, nulos, valores permitidos, unicidad y que no sobren ni falten columnas).
+#
+# en cada tabla, meta dice:
+#   grano     que representa una fila
+#   llave     columna unica
+#   fuentes   de donde sale (contracts/sources)
+#   temporal  como se usa en un instante t sin mirar el futuro
+# las fechas son de calendario en hora de Lima y no traen hora (salvo ofertas.fecha_convocatoria).
+# el lunes t de una consulta es t 00:00 hora de Lima.
+
+version: 2
+
+models:
+  - name: items
+    description: items convocados (convocatorias adjudicadas + desiertos + nulos), fuente de candidatos (ADR-004)
+    meta:
+      grano: un item (codigo_convocatoria, n_item)
+      llave: item_key
+      fuentes: [convocatorias, nulos, desiertos]
+      temporal: candidato en el lunes t si visible_desde <= t <= abierto_hasta, sin mirar estado_item ni las adjudicaciones
+    columns:
+      - {name: item_key, data_type: varchar, data_tests: [unique, not_null]}
+      - {name: codigo_convocatoria, data_type: bigint, data_tests: [not_null]}
+      - {name: n_item, data_type: bigint, data_tests: [not_null]}
+      - {name: proceso, data_type: varchar, description: nomenclatura del proceso}
+      - {name: n_convocatoria, data_type: integer, description: 1 = primera convocatoria, 2 o mas = reconvocatoria}
+      - {name: codigo_entidad, data_type: varchar, data_tests: [not_null]}
+      - {name: entidad_ruc, data_type: varchar, data_tests: [not_null]}
+      - {name: tipo_entidad, data_type: varchar}
+      - {name: sector, data_type: varchar, description: solo viene en convocatorias}
+      - name: objeto
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values: {arguments: {values: ['Bien', 'Servicio', 'Obra', 'Consultoría de Obra']}}
+      - name: tipo_proceso
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: "ref('familias_proceso')", field: tipo_proceso}}
+      - {name: familia_proceso, data_type: varchar, data_tests: [not_null], description: seeds/familias_proceso.csv}
+      - {name: competitivo, data_type: boolean, data_tests: [not_null], description: false para contratacion directa, convenio y contratacion internacional}
+      - {name: sistema_contratacion, data_type: varchar}
+      - {name: tipo_compra, data_type: varchar}
+      - {name: descripcion_proceso, data_type: varchar, description: mayusculas y con el texto reparado}
+      - {name: descripcion_item, data_type: varchar, data_tests: [not_null], description: mayusculas y con el texto reparado}
+      - {name: descripcion_item_original, data_type: varchar, data_tests: [not_null], description: como viene en bronze}
+      - {name: texto_danado, data_type: boolean, data_tests: [not_null], description: la descripcion original traia '¿'}
+      - {name: cubso, data_type: varchar, description: codigo CUBSO del item (falta en ~15 %)}
+      - {name: cubso_descripcion, data_type: varchar}
+      - {name: unidad_medida, data_type: varchar}
+      - {name: paquete, data_type: boolean, data_tests: [not_null]}
+      - {name: monto_referencial, data_type: double, data_tests: [not_null], description: en la moneda de la columna moneda}
+      - {name: moneda, data_type: varchar, data_tests: [not_null]}
+      - {name: monto_referencial_soles, data_type: double, description: solo cuando la moneda es soles (no se convierte)}
+      - {name: departamento, data_type: varchar}
+      - {name: provincia, data_type: varchar}
+      - {name: distrito, data_type: varchar}
+      - {name: fecha_convocatoria, data_type: date, data_tests: [not_null]}
+      - {name: fecha_integracion_bases, data_type: date}
+      - {name: fecha_presentacion, data_type: date, description: vacia en contrataciones directas y regimenes sin ventana de ofertas}
+      - {name: visible_desde, data_type: date, data_tests: [not_null], description: dia siguiente a la convocatoria}
+      - {name: abierto_hasta, data_type: date, description: dia de presentacion de ofertas (inclusive)}
+      - name: estado_item
+        data_type: varchar
+        description: resultado del proceso; es un outcome y no se usa para decidir candidatos
+        data_tests:
+          - not_null
+          - accepted_values: {arguments: {values: ['Contratado', 'Consentido', 'Adjudicado', 'Desierto', 'Nulo']}}
+      - name: candidate_source
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values: {arguments: {values: ['convocatorias', 'desiertos', 'nulos']}}
+      - {name: fuentes, data_type: varchar, data_tests: [not_null], description: fuentes donde aparece el item}
+      - {name: filas_origen, data_type: bigint, data_tests: [not_null]}
+      - {name: anio_archivo, data_type: integer, data_tests: [not_null]}
+      - {name: source_archivo, data_type: varchar, data_tests: [not_null]}
+      - {name: source_snapshot, data_type: date, data_tests: [not_null]}
+      - {name: source_fila, data_type: integer, data_tests: [not_null]}
+      - {name: source_sha256, data_type: varchar, data_tests: [not_null]}
+
+  - name: ofertas
+    description: un postor presento oferta a un item (etiqueta "postulo", label_source del ADR-004)
+    meta:
+      grano: una oferta (item, codigo del postor)
+      llave: oferta_key
+      fuentes: [ofertantes, items]
+      temporal: en el lunes t solo se puede usar si conocida_desde <= t
+    columns:
+      - {name: oferta_key, data_type: varchar, data_tests: [unique, not_null]}
+      - {name: item_key, data_type: varchar, data_tests: [not_null]}
+      - {name: codigo_convocatoria, data_type: bigint, data_tests: [not_null]}
+      - {name: n_item, data_type: bigint, data_tests: [not_null]}
+      - {name: postor_actor_id, data_type: varchar, data_tests: [not_null, {relationships: {arguments: {to: "ref('actores')", field: actor_id}}}]}
+      - name: tipo_postor
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values: {arguments: {values: ['proveedor', 'consorcio', 'no_domiciliado', 'invalido']}}
+      - {name: ruc_valido, data_type: boolean, data_tests: [not_null]}
+      - {name: fecha_convocatoria, data_type: timestamp, data_tests: [not_null]}
+      - {name: fecha_presentacion_oferta, data_type: date}
+      - {name: cierre_item, data_type: date, description: abierto_hasta del item}
+      - {name: conocida_desde, data_type: date, data_tests: [not_null]}
+      - {name: item_en_items, data_type: boolean, data_tests: [not_null], description: el item esta en items (98.6 %)}
+      - {name: copias, data_type: bigint, data_tests: [not_null], description: veces que venia repetida en el origen}
+      - {name: source_archivo, data_type: varchar, data_tests: [not_null]}
+      - {name: source_snapshot, data_type: date, data_tests: [not_null]}
+      - {name: source_fila, data_type: integer, data_tests: [not_null]}
+      - {name: source_sha256, data_type: varchar, data_tests: [not_null]}
+
+  - name: adjudicaciones
+    description: ganador de cada item (etiqueta "gano")
+    meta:
+      grano: un ganador de un item (item, codigo del ganador)
+      llave: adjudicacion_key
+      fuentes: [adjudicaciones, items]
+      temporal: en el lunes t solo se puede usar si conocida_desde <= t
+    columns:
+      - {name: adjudicacion_key, data_type: varchar, data_tests: [unique, not_null]}
+      - {name: item_key, data_type: varchar, data_tests: [not_null]}
+      - {name: codigo_convocatoria, data_type: bigint, data_tests: [not_null]}
+      - {name: n_item, data_type: bigint, data_tests: [not_null]}
+      - {name: ganador_actor_id, data_type: varchar, description: vacio en 1 fila que viene sin codigo}
+      - name: tipo_ganador
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values: {arguments: {values: ['proveedor', 'consorcio', 'no_domiciliado', 'invalido', 'sin_codigo']}}
+      - {name: ruc_valido, data_type: boolean, data_tests: [not_null]}
+      - {name: tipo_proveedor, data_type: varchar, description: como lo etiqueta la fuente}
+      - {name: estado_item, data_type: varchar, data_tests: [not_null]}
+      - {name: cantidad_adjudicada, data_type: double}
+      - {name: monto_referencial_soles, data_type: double}
+      - {name: monto_adjudicado_soles, data_type: double, data_tests: [not_null]}
+      - {name: fecha_convocatoria, data_type: date, data_tests: [not_null]}
+      - {name: fecha_buena_pro, data_type: date}
+      - {name: fecha_consentimiento, data_type: date}
+      - {name: conocida_desde, data_type: date, data_tests: [not_null]}
+      - {name: item_en_items, data_type: boolean, data_tests: [not_null]}
+      - {name: copias, data_type: bigint, data_tests: [not_null]}
+      - {name: source_archivo, data_type: varchar, data_tests: [not_null]}
+      - {name: source_snapshot, data_type: date, data_tests: [not_null]}
+      - {name: source_fila, data_type: integer, data_tests: [not_null]}
+      - {name: source_sha256, data_type: varchar, data_tests: [not_null]}
+
+  - name: actores
+    description: identidad de proveedores, consorcios y no domiciliados (ADR-002, ADR-005). sin nombres
+    meta:
+      grano: un codigo (ruc, codigo de consorcio o codigo de no domiciliado)
+      llave: actor_id
+      fuentes: [ofertantes, adjudicaciones, proveedores, consorcios]
+      temporal: solo identidad, sin agregados en el tiempo
+    columns:
+      - {name: actor_id, data_type: varchar, data_tests: [unique, not_null], description: seudonimo estable (sha-256 del codigo)}
+      - {name: codigo, data_type: varchar, data_tests: [unique, not_null]}
+      - name: tipo_actor
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values: {arguments: {values: ['proveedor', 'consorcio', 'no_domiciliado', 'invalido']}}
+      - {name: ruc, data_type: varchar, description: solo para tipo_actor = proveedor}
+      - name: tipo_ruc
+        data_type: varchar
+        data_tests:
+          - accepted_values: {arguments: {values: ['10', '15', '17', '20']}}
+      - name: persona
+        data_type: varchar
+        data_tests:
+          - accepted_values: {arguments: {values: ['natural', 'juridica']}}
+      - {name: ruc_valido, data_type: boolean, data_tests: [not_null], description: pasa el digito verificador}
+      - {name: fuentes, data_type: varchar, data_tests: [not_null]}
+
+  - name: consorcio_integrantes
+    description: tabla puente consorcio - integrante (ADR-005); solo consorcios que ganaron algo
+    meta:
+      grano: un integrante de un consorcio en un anio
+      llave: integrante_key
+      fuentes: [consorcios]
+      temporal: anio = anio de la convocatoria que gano el consorcio; se conoce despues de la buena pro
+    columns:
+      - {name: integrante_key, data_type: varchar, data_tests: [unique, not_null]}
+      - {name: consorcio_actor_id, data_type: varchar, data_tests: [not_null, {relationships: {arguments: {to: "ref('actores')", field: actor_id}}}]}
+      - {name: consorcio_codigo, data_type: varchar, data_tests: [not_null]}
+      - {name: integrante_actor_id, data_type: varchar, data_tests: [not_null, {relationships: {arguments: {to: "ref('actores')", field: actor_id}}}]}
+      - {name: tipo_integrante, data_type: varchar, data_tests: [not_null]}
+      - {name: ruc_valido, data_type: boolean, data_tests: [not_null]}
+      - {name: anio, data_type: integer, data_tests: [not_null]}
+      - {name: source_archivo, data_type: varchar, data_tests: [not_null]}
+      - {name: source_snapshot, data_type: date, data_tests: [not_null]}
+      - {name: source_sha256, data_type: varchar, data_tests: [not_null]}
+
+  - name: proveedores_registro
+    description: tipo de registro y ubicacion de los proveedores que ganaron algo cada anio (sin nombres)
+    meta:
+      grano: un proveedor, un tipo de registro y un anio de archivo
+      llave: registro_key
+      fuentes: [proveedores]
+      temporal: sale del resultado de los procesos; en el lunes t solo valen los anios terminados antes de t
+    columns:
+      - {name: registro_key, data_type: varchar, data_tests: [unique, not_null]}
+      - {name: actor_id, data_type: varchar, data_tests: [not_null, {relationships: {arguments: {to: "ref('actores')", field: actor_id}}}]}
+      - {name: tipo_actor, data_type: varchar, data_tests: [not_null]}
+      - {name: ruc_valido, data_type: boolean, data_tests: [not_null]}
+      - name: registro
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values: {arguments: {values: ['Proveedor de Bienes', 'Proveedor de Servicios', 'Ejecutor de Obras', 'Consultor de Obras']}}
+      - {name: anio_archivo, data_type: integer, data_tests: [not_null]}
+      - {name: origen, data_type: varchar}
+      - {name: departamento, data_type: varchar}
+      - {name: provincia, data_type: varchar}
+      - {name: distrito, data_type: varchar}
+      - {name: vigencia_inicio, data_type: date, description: solo en los archivos 2018 y 2019}
+      - {name: vigencia_fin, data_type: date}
+      - {name: source_archivo, data_type: varchar, data_tests: [not_null]}
+      - {name: source_snapshot, data_type: date, data_tests: [not_null]}
+      - {name: source_sha256, data_type: varchar, data_tests: [not_null]}
+
+  - name: remype
+    description: marca MYPE con vigencia (ADR-002, H-01)
+    meta:
+      grano: una acreditacion (ruc, fecha de acreditacion, condicion)
+      llave: remype_key
+      fuentes: [remype]
+      temporal: MYPE acreditada en el lunes t si valid_from < t; si no hay fila, "sin informacion"
+    columns:
+      - {name: remype_key, data_type: varchar, data_tests: [unique, not_null]}
+      - {name: ruc, data_type: varchar, data_tests: [not_null]}
+      - {name: actor_id, data_type: varchar, data_tests: [not_null]}
+      - name: condicion
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values: {arguments: {values: ['MICRO', 'PEQUEÑA']}}
+      - {name: fecha_solicitud, data_type: date}
+      - {name: valid_from, data_type: date, data_tests: [not_null], description: fecha de acreditacion}
+      - {name: valid_to, data_type: date, description: siempre vacio, el REMYPE no informa bajas}
+      - {name: observed_at, data_type: date, data_tests: [not_null]}
+      - {name: departamento, data_type: varchar}
+      - {name: fuente, data_type: varchar, data_tests: [not_null]}
+      - {name: source_archivo, data_type: varchar, data_tests: [not_null]}
+      - {name: source_sha256, data_type: varchar, data_tests: [not_null]}
+
+  - name: pac_lineas
+    description: PAC versionado por snapshot (H-11); antes del primer snapshot no es evaluable
+    meta:
+      grano: una linea del plan (pac_key + contenido) en un periodo de snapshots seguidos
+      llave: linea_key
+      fuentes: [pac]
+      temporal: visible en t si valid_from <= t y (valid_to vacio o t < valid_to); no usar fecha_version_declarada
+    columns:
+      - {name: linea_key, data_type: varchar, data_tests: [unique, not_null]}
+      - {name: pac_key, data_type: varchar, data_tests: [not_null]}
+      - {name: linea_hash, data_type: varchar, data_tests: [not_null]}
+      - {name: anio, data_type: integer, data_tests: [not_null]}
+      - {name: codigo_entidad, data_type: varchar, data_tests: [not_null]}
+      - {name: ruc_entidad, data_type: varchar, data_tests: [not_null]}
+      - {name: n_referencia, data_type: bigint, data_tests: [not_null]}
+      - {name: n_item, data_type: bigint, data_tests: [not_null]}
+      - {name: version_declarada, data_type: integer}
+      - {name: fecha_version_declarada, data_type: date, description: fecha de la ultima modificacion; redondeada al mes desde 2020}
+      - {name: objeto, data_type: varchar, data_tests: [not_null]}
+      - {name: tipo_proceso, data_type: varchar}
+      - {name: descripcion_proceso, data_type: varchar}
+      - {name: descripcion_item, data_type: varchar}
+      - {name: cantidad, data_type: double}
+      - {name: unidad_medida, data_type: varchar}
+      - {name: departamento, data_type: varchar}
+      - {name: provincia, data_type: varchar}
+      - {name: distrito, data_type: varchar}
+      - {name: ubigeo_item, data_type: varchar}
+      - {name: mes_previsto, data_type: integer}
+      - {name: mes_previsto_valido, data_type: boolean, data_tests: [not_null]}
+      - {name: valid_from, data_type: date, data_tests: [not_null]}
+      - {name: valid_to, data_type: date}
+      - {name: snapshots_vistos, data_type: bigint, data_tests: [not_null]}
+      - {name: copias, data_type: bigint, data_tests: [not_null]}
+      - {name: source_archivo, data_type: varchar, data_tests: [not_null]}
+      - {name: source_snapshot, data_type: date, data_tests: [not_null]}
+      - {name: source_sha256, data_type: varchar, data_tests: [not_null]}
+
+  - name: sanciones
+    description: sanciones que impiden contratar (ADR-006), sin nombres
+    meta:
+      grano: una sancion (tipo, codigo, resolucion, fecha de inicio)
+      llave: sancion_key
+      fuentes: [sanciones]
+      temporal: impedido en t si fecha_inicio <= t <= fecha_fin (o sin fin); solo verificable desde sanciones_cobertura.cobertura_desde
+    columns:
+      - {name: sancion_key, data_type: varchar, data_tests: [unique, not_null]}
+      - name: tipo
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values: {arguments: {values: ['inhabilitacion_tribunal', 'multa', 'inhabilitacion_judicial']}}
+      - {name: codigo, data_type: varchar, description: ruc o codigo de no domiciliado; vacio si venia un dni o nada}
+      - {name: actor_id, data_type: varchar}
+      - {name: aplicable, data_type: boolean, data_tests: [not_null], description: tiene codigo para cruzar con los actores}
+      - {name: numero_resolucion, data_type: varchar, data_tests: [not_null]}
+      - {name: motivo_id, data_type: varchar}
+      - {name: monto_multa, data_type: double}
+      - {name: fecha_inicio, data_type: date, data_tests: [not_null]}
+      - {name: fecha_fin, data_type: date, description: vacia = sin fecha de fin}
+      - {name: fechas_invertidas, data_type: boolean, data_tests: [not_null], description: fin antes del inicio en la fuente (0.3 %)}
+      - {name: impide_contratar, data_type: boolean, data_tests: [not_null]}
+      - {name: fecha_corte, data_type: date, data_tests: [not_null]}
+      - {name: observed_first, data_type: date, data_tests: [not_null]}
+      - {name: observed_last, data_type: date, data_tests: [not_null]}
+      - {name: copias, data_type: bigint, data_tests: [not_null]}
+      - {name: source_archivo, data_type: varchar, data_tests: [not_null]}
+      - {name: source_snapshot, data_type: date, data_tests: [not_null]}
+      - {name: source_sha256, data_type: varchar, data_tests: [not_null]}
+
+  - name: sanciones_cobertura
+    description: desde que fecha esta completo cada listado de sanciones (ventana de 4 anios)
+    meta:
+      grano: un tipo de sancion
+      llave: tipo
+      fuentes: [sanciones]
+      temporal: para t < cobertura_desde la regla de sanciones no es verificable
+    columns:
+      - {name: tipo, data_type: varchar, data_tests: [unique, not_null]}
+      - {name: cobertura_desde, data_type: date, data_tests: [not_null]}
+      - {name: ultimo_corte, data_type: date, data_tests: [not_null]}
+      - {name: snapshots, data_type: bigint, data_tests: [not_null]}
+
+  - name: entidades
+    description: entidades contratantes (estado actual)
+    meta:
+      grano: una entidad
+      llave: codigo_consucode
+      fuentes: [entidades]
+      temporal: estado actual; solo para describir, no como feature con fecha
+    columns:
+      - {name: codigo_consucode, data_type: varchar, data_tests: [unique, not_null]}
+      - {name: ruc, data_type: varchar, data_tests: [unique], description: vacio en una entidad inactiva}
+      - {name: nombre, data_type: varchar, data_tests: [not_null]}
+      - {name: departamento, data_type: varchar}
+      - {name: provincia, data_type: varchar}
+      - {name: distrito, data_type: varchar}
+      - {name: codigo_siaf, data_type: varchar}
+      - {name: estado, data_type: varchar, data_tests: [not_null]}
+      - {name: ultima_actualizacion, data_type: date}
+      - {name: source_snapshot, data_type: date, data_tests: [not_null]}

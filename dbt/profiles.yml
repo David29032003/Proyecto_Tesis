@@ -1,0 +1,8 @@
+tesis:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: data/silver/plata.duckdb
+      external_root: data/silver
+      threads: 4

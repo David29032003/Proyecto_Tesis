@@ -1,0 +1,29 @@
+name: recomendador_mype
+version: "1.0"
+config-version: 2
+profile: tesis
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+target-path: target
+log-path: logs
+clean-targets: [target, logs]
+
+# dbt se corre desde la raiz del proyecto (pipelines/plata.py), asi que las rutas de datos son relativas a ella
+flags:
+  send_anonymous_usage_stats: false
+
+models:
+  recomendador_mype:
+    staging:
+      +materialized: view
+    silver:
+      # cada tabla de plata queda como data/silver/<tabla>.parquet y como vista en data/silver/plata.duckdb
+      +materialized: external
+
+seeds:
+  recomendador_mype:
+    familias_proceso:
+      +column_types: {tipo_proceso: varchar, familia: varchar, competitivo: boolean}
