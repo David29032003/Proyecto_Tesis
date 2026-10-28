@@ -1,7 +1,7 @@
 # comandos del proyecto. en windows make viene de winget (GnuWin32.Make); sin make se corre cada linea a mano.
 PY = python
 
-.PHONY: verificar ingesta plata contratos test test-determinismo todo lock oro texto features baselines m2 ablacion m3 sensibilidad modelos reporte evaluacion
+.PHONY: verificar ingesta plata contratos test test-determinismo todo lock oro texto features baselines m2 ablacion m3 sensibilidad modelos reporte evaluacion permutacion diario frio frio-posterior fase3b
 
 # revisa que ningun archivo de bronze haya cambiado
 verificar:
@@ -66,11 +66,31 @@ sensibilidad:
 
 modelos: baselines m2 ablacion m3
 
-# tablas de resultados para docs/fase2 y docs/fase3
+# ---- fase 3b (docs/adr/ADR-011-fuga-frecuencia-y-arranque-en-frio.md)
+
+# prueba de fuga sobre M2: etiquetas barajadas, una feature sola y familias permutadas
+permutacion:
+	$(PY) ml/experimento.py permutacion
+
+# piloto de decision diaria en el corte C1, con M1 y M2 ya congelados
+diario:
+	$(PY) ml/experimento.py diario
+
+# M4 y enrutador para proveedores sin historial, con el corte de confirmacion C5
+frio:
+	$(PY) ml/experimento.py frio
+
+# M4 partido segun el proveedor tenga acreditacion remype (analisis posterior, no estaba en el ADR-011)
+frio-posterior:
+	$(PY) ml/experimento.py frio_posterior
+
+fase3b: permutacion diario frio frio-posterior
+
+# tablas de resultados para docs/fase2, docs/fase3 y docs/fase3b
 reporte:
 	$(PY) ml/reporte.py
 
-evaluacion: oro texto features modelos reporte
+evaluacion: oro texto features modelos fase3b reporte
 
 # versiones exactas de las dependencias instaladas
 lock:

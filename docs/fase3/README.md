@@ -159,3 +159,5 @@ Cada experimento deja en `data/experimentos/<nombre>/registro.json` el commit, e
 - **Frecuencia del `decision_time`.** Con un lunes por semana se pierde el 30 % de las ofertas (Fase 2, hallazgo 1). Hay que decidirlo con el asesor antes del piloto.
 - **Métricas offline.** Miden si el proveedor ofertó a lo recomendado entre lo que ya hizo, no si la recomendación cambia su conducta. Eso solo se mide en el piloto, con el registro de exposición (H-10, Fase 4).
 - Tampoco quedó para esta fase el SBOM, el escaneo de secretos y el análisis de dependencias (H-13). Van antes de exponer la API, en la Fase 4.
+
+Los tres primeros se trabajaron después, en la Fase 3b (ADR-011): `docs/fase3b/README.md`.

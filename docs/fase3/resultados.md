@@ -1,6 +1,6 @@
 # Fase 3: resultados de M2, ablación y M3
 
-Generado con `make reporte` (commit `1d62809`, oro `20261025T113634`). Protocolo y criterios: ADR-010.
+Generado con `make reporte` (commit `6964042`, oro `20261028T135226`). Protocolo y criterios: ADR-010.
 
 ## M2: LightGBM con LambdaRank
 

@@ -90,10 +90,10 @@ models:
     columns:
       - {name: consulta_key, data_type: varchar, data_tests: [not_null]}
       - {name: query_id, data_type: varchar, data_tests: [not_null]}
-      - {name: rol, data_type: varchar, data_tests: [not_null, {accepted_values: {arguments: {values: ['evaluacion', 'entrenamiento']}}}]}
+      - {name: rol, data_type: varchar, data_tests: [not_null, {accepted_values: {arguments: {values: ['evaluacion', 'confirmacion', 'diario', 'entrenamiento']}}}]}
       - {name: actor_id, data_type: varchar, data_tests: [not_null]}
       - {name: lunes, data_type: date, data_tests: [not_null]}
-      - {name: corte, data_type: varchar, data_tests: [{accepted_values: {arguments: {values: ['V', 'C1', 'C2', 'C3', 'C4']}}}]}
+      - {name: corte, data_type: varchar, data_tests: [{accepted_values: {arguments: {values: ['V', 'C1', 'C2', 'C3', 'C4', 'C5']}}}]}
       - {name: orden_muestra, data_type: integer, data_tests: [not_null]}
       - {name: n_activos_lunes, data_type: integer, data_tests: [not_null]}
       - {name: n_candidatos, data_type: integer, data_tests: [not_null]}

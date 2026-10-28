@@ -5,11 +5,16 @@
 #      python ml/experimento.py ablacion      M2 sin cada familia de features (H-03)
 #      python ml/experimento.py m3            dos torres y criterio del ADR-007
 #      python ml/experimento.py sensibilidad  M2 con la regla de consorcios v2 (ADR-005)
+#      python ml/experimento.py permutacion   prueba de fuga sobre M2 (ADR-011)
+#      python ml/experimento.py diario        piloto de decision diaria en C1 (ADR-011)
+#      python ml/experimento.py frio          M4 y enrutador para proveedores sin historial (ADR-011)
+#      python ml/experimento.py frio_posterior   M4 partido por acreditacion remype (analisis posterior)
 #
 # lo que se elige (pesos de M1, hiperparametros de M2 y M3, el baseline B) se elige solo con el corte V.
 
 import datetime as dt, json, os, platform, sys, time
 
+import duckdb
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
@@ -19,12 +24,16 @@ sys.path.insert(0, os.path.join(RAIZ, "pipelines"))
 sys.path.insert(0, os.path.join(RAIZ, "ml"))
 import evaluacion as ev  # noqa: E402
 import features as ft  # noqa: E402
+import frio as fri  # noqa: E402
 import modelos as mo  # noqa: E402
+import permutacion as pm  # noqa: E402
 import protocolo  # noqa: E402
 from plata import git, sha256  # noqa: E402
 
 EXPERIMENTOS = os.path.join(RAIZ, "data", "experimentos")
 TODOS = ["V"] + protocolo.PRUEBA
+UMBRAL_SOLA = 0.30      # ADR-011: dos tercios de B. una feature que sola lo pase se revisa
+LUNES_PERMUTADOS = 4    # lunes por corte al permutar familias; con los 13 el paso tarda cuatro veces mas
 
 
 def carpeta(nombre):
@@ -33,17 +42,17 @@ def carpeta(nombre):
     return c
 
 
-def leer_lunes(t, base=None):
-    return ev.leer_lunes(os.path.join(base or ft.carpeta_features(), "evaluacion", f"lunes={t}.parquet"))
+def leer_lunes(t, base=None, rol="evaluacion"):
+    return ev.leer_lunes(os.path.join(base or ft.carpeta_features(), rol, f"lunes={t}.parquet"))
 
 
-def evaluar(modelos, cortes, base=None):
+def evaluar(modelos, cortes, base=None, rol="evaluacion"):
     # modelos: nombre -> funcion(corte, df) -> puntajes. devuelve metricas por consulta y concentracion por corte
     filas, concentracion = [], {}
     for corte in cortes:
         expo = {n: ev.Exposicion() for n in modelos}
-        for t in protocolo.lunes_de_corte(corte):
-            df = leer_lunes(t, base)
+        for t in protocolo.fechas_de(corte, rol):
+            df = leer_lunes(t, base, rol)
             for nombre, f in modelos.items():
                 m, top = ev.metricas_lunes(df, f(corte, df))
                 m["modelo"], m["corte"], m["lunes"] = nombre, corte, pd.Timestamp(t)
@@ -52,7 +61,7 @@ def evaluar(modelos, cortes, base=None):
         for n in modelos:
             concentracion.setdefault(n, {})[corte] = expo[n].resumen()
         print(f"  {corte} evaluado", flush=True)
-    seg = ev.segmentos()
+    seg = ev.segmentos(rol)
     seg["lunes"] = pd.to_datetime(seg["lunes"])
     por = pd.concat(filas, ignore_index=True).merge(seg.drop(columns="corte"), on=["actor_id", "lunes"], how="left")
     return por, concentracion
@@ -232,6 +241,235 @@ def sensibilidad():
     print(json.dumps(resumen["comparacion_v2_menos_v1"]["prueba"], indent=1))
 
 
+# ---------------------------------------------------------------- fase 3b: fuga, frecuencia y arranque en frio
+
+def permutacion():
+    # ADR-011 estudio 1: tres pruebas sobre M2 ya entrenado. ninguna elige nada ni cambia un modelo
+    t0 = time.time()
+    base = ft.carpeta_features()
+    params = json.load(open(os.path.join(EXPERIMENTOS, "m2", "resumen.json"), encoding="utf-8"))["params"]
+
+    print("1. etiquetas barajadas dentro de cada consulta")
+    modelos, infos = {}, {}
+    for corte in TODOS:
+        entren, valid = mo.datos_entrenamiento(corte, base)
+        # la parte de validacion tambien se baraja: si no, el early stopping miraria etiquetas de verdad
+        modelos[corte], infos[corte] = mo.entrenar_m2(pm.barajar_etiquetas(entren), pm.barajar_etiquetas(valid, 1),
+                                                      params)
+        print(f"   {corte}: {infos[corte]['mejor_iteracion']} arboles", flush=True)
+    por, _ = evaluar({"M2_barajado": lambda c, df: mo.puntaje_m2(modelos[c], df)}, TODOS)
+    contra_azar = ev.comparar(por, leer_por_consulta("baselines", "aleatorio"))
+    # el criterio del ADR-011 es contra el aleatorio. M0 va aparte, para ver con que se queda el modelo barajado
+    # cuando ya no tiene etiquetas: si empata con M0 es que solo le quedo la popularidad del item
+    barajado = {"entrenamiento": infos, "modelo": ev.resumen_modelo(por), "contra_aleatorio": contra_azar,
+                "contra_M0": ev.comparar(por, leer_por_consulta("baselines", "M0")),
+                "cumple_el_criterio": all(contra_azar[c]["ic95"][0] <= 0 for c in protocolo.PRUEBA)}
+    print(f"   cumple el criterio: {barajado['cumple_el_criterio']}")
+
+    print("2. una feature sola, en V")
+    acum = {}
+    for t in protocolo.lunes_de_corte("V"):
+        df = leer_lunes(t)
+        for col in ft.FEATURES:
+            for signo in (1, -1):
+                m = ev.metricas_lunes(df, pm.puntaje_feature(df, col, signo))[0]["ndcg@10"].to_numpy()
+                acum.setdefault(col, {}).setdefault(signo, []).append(m)
+    solas = sorted(({"feature": c, "signo": s, "ndcg@10_V": float(np.concatenate(v).mean())}
+                    for c, d in acum.items() for s, v in d.items()), key=lambda r: -r["ndcg@10_V"])
+    mejor_de = {}
+    for r in solas:
+        mejor_de.setdefault(r["feature"], r)
+    sospechosas = [r for f, r in mejor_de.items() if f != "x_texto_cos" and r["ndcg@10_V"] >= UMBRAL_SOLA]
+    print(f"   sospechosas: {[r['feature'] for r in sospechosas] or 'ninguna'}")
+
+    print(f"3. permutar cada familia en {LUNES_PERMUTADOS} lunes por corte")
+    perdida = {}
+    for corte in protocolo.PRUEBA:
+        m = lgb.Booster(model_file=os.path.join(EXPERIMENTOS, "m2", f"modelo_{corte}.txt"))
+        lunes = protocolo.lunes_de_corte(corte)
+        for t in lunes[::len(lunes) // LUNES_PERMUTADOS][:LUNES_PERMUTADOS]:
+            df = leer_lunes(t)
+            completo = ev.metricas_lunes(df, mo.puntaje_m2(m, df))[0]["ndcg@10"].to_numpy()
+            for familia, cols in ft.FAMILIAS.items():
+                d = pm.permutar(df, cols)
+                perdida.setdefault(familia, []).append(
+                    completo - ev.metricas_lunes(d, mo.puntaje_m2(m, d))[0]["ndcg@10"].to_numpy())
+        print(f"   {corte} permutado", flush=True)
+    permutada = {f: float(np.concatenate(v).mean()) for f, v in perdida.items()}
+    abl = json.load(open(os.path.join(EXPERIMENTOS, "ablacion", "resumen.json"), encoding="utf-8"))
+    ablada = {f: abl[f]["perdida_ndcg@10"]["prueba"]["media"] for f in ft.FAMILIAS}
+    familias = {"perdida_permutada": permutada, "perdida_ablacion": ablada, "lunes_por_corte": LUNES_PERMUTADOS,
+                "correlacion_de_orden": pm.correlacion_de_orden(list(permutada.values()), list(ablada.values()))}
+    print(f"   correlacion con la ablacion: {familias['correlacion_de_orden']:.2f}")
+
+    resumen = {"etiquetas_barajadas": barajado, "una_feature_sola": solas, "sospechosas": sospechosas,
+               "umbral_sospecha": UMBRAL_SOLA, "familias_permutadas": familias}
+    guardar("permutacion", por, resumen)
+    registro("permutacion", {"params": params}, t0)
+
+
+def ventana_corta(gold):
+    # items que nunca estan abiertos un lunes: solo aparecen como candidatos en fechas del piloto (ADR-011)
+    return f"""select item_key from read_parquet('{gold}/candidatos.parquet') where isodow(lunes) <> 1
+               except select item_key from read_parquet('{gold}/candidatos.parquet') where isodow(lunes) = 1"""
+
+
+def cobertura_de_ofertas(con, gold, silver, fechas):
+    # de las ofertas a items abiertos en la ventana del piloto, cuales alcanza a mostrar cada frecuencia
+    lista = ", ".join(f"date '{f}'" for f in fechas)
+    return con.execute(f"""
+        with abierto as (
+            select item_key, max(isodow(lunes) = 1)::boolean as un_lunes,
+                max(lunes in ({lista}))::boolean as tres_fechas
+            from read_parquet('{gold}/candidatos.parquet')
+            where lunes between date '{fechas[0]}' and date '{fechas[-1]}' group by 1),
+        o as (
+            select o.item_key from read_parquet('{silver}/ofertas.parquet') o
+            join read_parquet('{silver}/items.parquet') i using (item_key)
+            where o.tipo_postor = 'proveedor' and i.competitivo and i.objeto in ('Bien', 'Servicio')
+              and i.abierto_hasta >= date '{fechas[0]}' and i.visible_desde <= date '{fechas[-1]}')
+        select count(*) as ofertas,
+            avg(coalesce(a.un_lunes, false)::integer) as cubiertas_un_lunes,
+            avg(coalesce(a.tres_fechas, false)::integer) as cubiertas_tres_fechas
+        from o left join abierto a using (item_key)""").df().to_dict("records")[0]
+
+
+def diario():
+    # ADR-011 estudio 2: las mismas M1 y M2 congeladas, con 3 fechas de decision por semana en vez de 1
+    t0 = time.time()
+    corte = protocolo.CORTE_PILOTO
+    base = ft.carpeta_features()
+    pesos = json.load(open(os.path.join(EXPERIMENTOS, "baselines", "resumen.json"), encoding="utf-8"))["pesos_m1"]
+    m2 = lgb.Booster(model_file=os.path.join(EXPERIMENTOS, "m2", f"modelo_{corte}.txt"))
+    por, conc = evaluar({"M1": lambda c, df: mo.m1(df, pesos), "M2": lambda c, df: mo.puntaje_m2(m2, df)},
+                        [corte], base, rol="diario")
+
+    gold = os.path.join(RAIZ, "data", "gold").replace("\\", "/")
+    silver = os.path.join(RAIZ, "data", "silver").replace("\\", "/")
+    fechas = protocolo.fechas_piloto()
+    con = duckdb.connect()
+    con.execute("set enable_progress_bar=false")
+    marcas = con.execute(f"""
+        with corto as ({ventana_corta(gold)})
+        select q.actor_id, q.lunes, max(x.item_key in (select item_key from corto))::boolean as positivo_corto
+        from read_parquet('{gold}/consultas.parquet') q
+        join read_parquet('{gold}/candidatos.parquet') k on k.lunes = q.lunes
+        join read_parquet('{gold}/interacciones.parquet') x on x.actor_id = q.actor_id and x.item_key = k.item_key
+            and x.nivel = 'postulo' and x.attribution_rule = 'v1'
+        where q.rol = 'diario' group by 1, 2""").df()
+    marcas["lunes"] = pd.to_datetime(marcas["lunes"])
+    por = por.merge(marcas, on=["actor_id", "lunes"], how="left")
+    por["positivo_corto"] = por["positivo_corto"].fillna(False).astype(bool)
+    por["dia_lunes"] = por["lunes"].dt.weekday == 0
+
+    resumen = {"fechas": [str(f) for f in fechas], "concentracion": conc,
+               "cobertura": cobertura_de_ofertas(con, gold, silver, fechas), "por_dia": {}, "ventana_corta": {}}
+    for nombre, d in por.groupby("modelo"):
+        lun, otros = d[d["dia_lunes"]], d[~d["dia_lunes"]]
+        resumen["por_dia"][nombre] = {"lunes": ev.bootstrap(lun["ndcg@10"], lun["actor_id"]),
+                                      "otros_dias": ev.bootstrap(otros["ndcg@10"], otros["actor_id"])}
+        corta, resto = d[d["positivo_corto"]], d[~d["positivo_corto"]]
+        resumen["ventana_corta"][nombre] = {
+            "consultas": int(len(corta)),
+            "con_positivo_corto": ev.bootstrap(corta["ndcg@10"], corta["actor_id"]) if len(corta) else None,
+            "resto": ev.bootstrap(resto["ndcg@10"], resto["actor_id"])}
+    guardar("diario", por, resumen)
+    registro("diario", {"corte": corte, "fechas": len(fechas)}, t0)
+    print(json.dumps({k: resumen[k] for k in ("cobertura", "por_dia", "ventana_corta")}, indent=1, default=float))
+
+
+def frio():
+    # ADR-011 estudio 3: M4 para las consultas sin historial y el enrutador. se decide en C5
+    t0 = time.time()
+    base = ft.carpeta_features()
+    params_m2 = json.load(open(os.path.join(EXPERIMENTOS, "m2", "resumen.json"), encoding="utf-8"))["params"]
+    fr = fri.Frio()
+    salida = carpeta("frio")
+
+    print("1. grilla en V (2 conjuntos de entrenamiento x 4 combinaciones)")
+    # la grilla solo mira las consultas sin historial, que son las unicas que M4 va a ordenar. se guardan una vez
+    # porque son el 7 % de cada lunes: asi la grilla no vuelve a puntuar con M2 ocho veces
+    frias_v = [fri.solo_frias(leer_lunes(t), fr, t) for t in protocolo.lunes_de_corte("V")]
+    grilla = []
+    for solo_frio in (False, True):
+        datos = fri.datos_entrenamiento("V", base, fr, solo_frio)
+        for params in fri.M4_GRILLA:
+            m4, info = mo.entrenar_m2(*datos, params, fri.COLUMNAS)
+            n = [ev.metricas_lunes(d, fri.puntaje_m4(m4, d))[0]["ndcg@10"].to_numpy() for d in frias_v]
+            grilla.append({"entrena_con": "solo_frio" if solo_frio else "todas", "params": params,
+                           "ndcg@10_V_sin_historial": float(np.concatenate(n).mean()), **info})
+            print(f"   {grilla[-1]['entrena_con']} {params}: {grilla[-1]['ndcg@10_V_sin_historial']:.4f}", flush=True)
+    mejor = max(range(len(grilla)), key=lambda k: (grilla[k]["ndcg@10_V_sin_historial"], -k))
+    params, solo_frio = grilla[mejor]["params"], grilla[mejor]["entrena_con"] == "solo_frio"
+    print(f"   elegido: {grilla[mejor]['entrena_con']} {params}")
+
+    print("2. un modelo por corte, mas M2 en el corte de confirmacion")
+    m2_corte, m4_corte, infos = {}, {}, {}
+    for corte in TODOS + list(protocolo.CONFIRMACION):
+        if corte in protocolo.CONFIRMACION:
+            entren, valid = mo.datos_entrenamiento(corte, base)
+            m2_corte[corte], infos[f"M2_{corte}"] = mo.entrenar_m2(entren, valid, params_m2)
+            m2_corte[corte].save_model(os.path.join(salida, f"modelo_m2_{corte}.txt"))
+        else:
+            m2_corte[corte] = lgb.Booster(model_file=os.path.join(EXPERIMENTOS, "m2", f"modelo_{corte}.txt"))
+        m4_corte[corte], infos[f"M4_{corte}"] = fri.entrenar(corte, base, fr, params, solo_frio)
+        m4_corte[corte].save_model(os.path.join(salida, f"modelo_m4_{corte}.txt"))
+        print(f"   {corte}: {infos[f'M4_{corte}']}", flush=True)
+
+    modelos = {"M2": lambda c, df: mo.puntaje_m2(m2_corte[c], df),
+               "M4": lambda c, df: fri.puntaje(m4_corte[c], m2_corte[c], df, fr)}
+    print("3. corte de confirmacion")
+    por_c5, conc = evaluar(modelos, list(protocolo.CONFIRMACION), base, rol="confirmacion")
+    print("4. C1-C4 (exploratorio)")
+    por, _ = evaluar(modelos, protocolo.PRUEBA, base)
+
+    resumen = {"grilla": grilla, "entrena_con": grilla[mejor]["entrena_con"], "params": params,
+               "entrenamiento": infos, "concentracion": conc,
+               "confirmacion": criterio_m4(por_c5, list(protocolo.CONFIRMACION)[0]),
+               "exploratorio": criterio_m4(por, "prueba")}
+    guardar("frio", pd.concat([por_c5, por], ignore_index=True), resumen)
+    registro("frio", {"params": params, "entrena_con": grilla[mejor]["entrena_con"]}, t0)
+    print(json.dumps(resumen["confirmacion"]["decision"], ensure_ascii=False, indent=1))
+
+
+def frio_posterior():
+    # esto no estaba en el ADR-011: se mira despues de ver que el criterio no se cumplio. parte las consultas sin
+    # historial segun el proveedor tenga o no una acreditacion remype anterior a su lunes, que es de donde sale
+    # f_depto_remype. explica el resultado, no lo reemplaza: para usarlo como criterio habria que pre-registrarlo
+    t0 = time.time()
+    silver = os.path.join(RAIZ, "data", "silver").replace("\\", "/")
+    por = pd.read_parquet(os.path.join(EXPERIMENTOS, "frio", "por_consulta.parquet"))
+    con = duckdb.connect()
+    con.execute("set enable_progress_bar=false")
+    con.register("frias", por[~por["con_historial"]])
+    d = con.execute(f"""select *, exists (select 1 from read_parquet('{silver}/remype.parquet') r
+                                          where r.actor_id = frias.actor_id and r.valid_from < frias.lunes) as con_remype
+                        from frias""").df()
+    c5 = list(protocolo.CONFIRMACION)[0]
+    salida = {}
+    for corte in [c5, "prueba"]:
+        sel = d[d["corte"] == c5] if corte == c5 else d[d["corte"] != c5]
+        for tiene, g in sel.groupby("con_remype"):
+            salida[f"{corte}|remype={bool(tiene)}"] = ev.comparar(g[g["modelo"] == "M4"], g[g["modelo"] == "M2"])[corte]
+    with open(os.path.join(carpeta("frio_posterior"), "resumen.json"), "w", encoding="utf-8") as f:
+        json.dump(salida, f, ensure_ascii=False, indent=2, default=float)
+    registro("frio_posterior", {"consultas_sin_historial": int(len(d) / 2)}, t0)
+    for k, r in salida.items():
+        print(f"{k:18s} consultas {r['n_consultas']:5d}  M4 {r['a']:.4f}  M2 {r['b']:.4f}  "
+              f"dif {r['media']:+.4f} [{r['ic95'][0]:+.4f}, {r['ic95'][1]:+.4f}]")
+
+
+def criterio_m4(por, corte):
+    # el enrutador contra M2 solo, en las consultas sin historial y en todas
+    a, b = por[por["modelo"] == "M4"], por[por["modelo"] == "M2"]
+    frias = ev.comparar(a[~a["con_historial"]], b[~b["con_historial"]])[corte]
+    todas = ev.comparar(a, b)[corte]
+    decision = {"corte": corte, "gana_en_sin_historial": frias["ic95"][0] > 0,
+                "no_baja_el_global": todas["ic95"][1] >= 0}
+    decision["adopta_M4"] = decision["gana_en_sin_historial"] and decision["no_baja_el_global"]
+    return {"sin_historial": frias, "todas_las_consultas": todas, "decision": decision}
+
+
 def imprimir(modelos):
     for n, r in modelos.items():
         linea = "  ".join(f"{c}={r[c]['ndcg@10']['media']:.4f}" for c in TODOS if c in r)
@@ -240,7 +478,9 @@ def imprimir(modelos):
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    pasos = {"baselines": baselines, "m2": m2, "ablacion": ablacion, "sensibilidad": sensibilidad}
+    pasos = {"baselines": baselines, "m2": m2, "ablacion": ablacion, "sensibilidad": sensibilidad,
+             "permutacion": permutacion, "diario": diario, "frio": frio,
+             "frio_posterior": frio_posterior}
     if len(sys.argv) > 1 and sys.argv[1] == "m3":
         import dos_torres
         dos_torres.main()

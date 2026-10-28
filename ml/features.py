@@ -7,6 +7,8 @@
 # por cada lunes con consultas (data/gold/consultas.parquet) escribe
 #   data/gold/features[_v2]/<rol>/lunes=<fecha>.parquet
 #     evaluacion:    cada consulta contra todos sus candidatos (para ordenar el conjunto completo)
+#     confirmacion:  igual, para el corte C5 del ADR-011
+#     diario:        igual, para el piloto de decision diaria; ahi la fecha puede no ser lunes
 #     entrenamiento: cada consulta contra sus positivos y 100 candidatos al azar (md5, determinista)
 #
 # lo del proveedor sale de interacciones_conocidas(t, regla) (pipelines/asof_oro.sql) y del perfil as-of de oro.
@@ -104,7 +106,7 @@ class Contexto:
         # salvo que una regla dura de proveedor no se cumpla (rules/v1.yaml)
         elegible = """not exists (select 1 from elegibilidad e where e.actor_id = q.actor_id and e.lunes = $t
                                   and e.resultado = 'no_cumple')"""
-        if rol == "evaluacion":
+        if rol != "entrenamiento":
             ejecutar(con, f"""create or replace temp table pares as
                             select q.qi, q.actor_id, c.ci, c.item_key from q cross join cand c where {elegible}""", p)
         else:

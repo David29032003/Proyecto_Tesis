@@ -62,7 +62,7 @@ RONDAS, PACIENCIA, SEMANAS_VALIDACION_INTERNA = 1000, 50, 6
 def datos_entrenamiento(corte, carpeta, columnas=FEATURES, llaves=()):
     # lunes de entrenamiento del corte, solo con lo que ya se sabia en c (ADR-010): items cerrados antes de c y
     # ofertas conocidas hasta c. las consultas que se quedan sin positivos salen.
-    c = pd.Timestamp(protocolo.CORTES[corte])
+    c = pd.Timestamp(protocolo.inicio_de(corte))
     lunes = protocolo.lunes_de_entrenamiento(corte)
     partes = []
     for t in lunes:

@@ -1,6 +1,6 @@
 # Fase 2: resultados de las referencias, M0 y M1
 
-Generado con `make reporte` a partir de `data/experimentos/baselines/` (commit `1d62809`, oro `20261025T113634`). Protocolo: ADR-010.
+Generado con `make reporte` a partir de `data/experimentos/baselines/` (commit `6964042`, oro `20261028T135226`). Protocolo: ADR-010.
 
 ## NDCG@10 por corte
 

@@ -122,11 +122,11 @@ def bootstrap(valores, grupos, B=1000, semilla=0):
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def segmentos(datos=RAIZ):
-    # segmentos as-of de cada consulta de evaluacion (data/gold/consultas.parquet)
+def segmentos(rol="evaluacion", datos=RAIZ):
+    # segmentos as-of de cada consulta de ese rol (data/gold/consultas.parquet)
     gold = os.path.join(datos, "data", "gold", "consultas.parquet").replace("\\", "/")
     return duckdb.connect().execute(f"""select actor_id, lunes, corte, {', '.join(SEGMENTOS)}
-                                        from read_parquet('{gold}') where rol = 'evaluacion'""").df()
+                                        from read_parquet('{gold}') where rol = $rol""", {"rol": rol}).df()
 
 
 def resumen_modelo(por_consulta, metricas=("ndcg@10", "precision@10", "recall@10", "hitrate@10", "map@10",

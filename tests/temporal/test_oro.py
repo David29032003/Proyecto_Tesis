@@ -124,3 +124,40 @@ def test_entrenamiento_de_un_corte_solo_usa_lo_conocido_en_el_corte():
         assert (d.loc[d["y"] == 1, "oferta_conocida_desde"] <= c).all()
         assert d["lunes"].max() <= c - pd.Timedelta(weeks=6)
         assert (d.groupby("grupo_q")["y"].max() == 1).all()
+
+
+def test_roles_del_adr_011():
+    q = pq.read_table(f"{GOLD}/consultas.parquet", columns=["rol", "lunes", "corte"]).to_pandas()
+    # el corte de confirmacion esta entero despues del embargo que fijo el ADR-010
+    conf = q[q["rol"] == "confirmacion"]
+    assert conf["lunes"].min() > protocolo.ULTIMO_LUNES_EVALUADO
+    assert sorted(conf["lunes"].unique()) == protocolo.lunes_confirmacion()
+    # el piloto diario son 3 fechas por semana del corte C1, una de ellas el lunes
+    diario = sorted(q.loc[q["rol"] == "diario", "lunes"].unique())
+    assert diario == protocolo.fechas_piloto()
+    assert sum(t.weekday() == 0 for t in diario) == protocolo.SEMANAS_CORTE
+    assert set(q.loc[q["rol"] == "diario", "corte"]) == {protocolo.CORTE_PILOTO}
+    # agregarlos no movio ninguna consulta de los cortes de las fases 2 y 3
+    ev = q[q["rol"] == "evaluacion"]
+    assert len(ev) == len(protocolo.lunes_evaluados()) * protocolo.CONSULTAS_EVALUACION
+
+
+def test_m4_solo_usa_lo_que_existe_sin_historial():
+    # ADR-011: nada de historial del proveedor ni m0_pop, que se segmenta con el historial
+    import frio as fri
+    prohibidas = [c for c in fri.COLUMNAS if c.startswith("x_") or c == "m0_pop"
+                  or (c.startswith("p_") and not c.startswith("p_mype") and c != "p_no_mype_ventas")]
+    assert prohibidas == []
+
+
+@pytest.mark.skipif(not os.path.isdir(f"{FEATS}/evaluacion"), reason="faltan las features (make features)")
+def test_features_frias_no_cambian_si_se_borra_el_futuro():
+    # f_depto_remype sale de la acreditacion mas reciente anterior a t: borrar lo posterior no la puede mover
+    import frio as fri
+    t = LUNES_PRUEBA
+    df = pd.read_parquet(f"{FEATS}/evaluacion/lunes={t}.parquet", columns=["actor_id", "item_key", "lunes"])
+    fr = fri.Frio()
+    antes = fr.agregar(df, t)
+    fr.con.execute(f"delete from rm where valid_from >= date '{t}'")
+    for col in fri.NUEVAS:
+        np.testing.assert_array_equal(antes[col].to_numpy(), fr.agregar(df, t)[col].to_numpy())

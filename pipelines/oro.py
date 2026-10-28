@@ -54,10 +54,15 @@ def todos_los_lunes(desde=dt.date(2019, 1, 7), hasta=dt.date(2026, 9, 28)):
     return protocolo.semanas(desde, (hasta - desde).days // 7 + 1)
 
 
+def fechas_de_candidatos():
+    # los lunes de siempre mas las fechas del piloto diario, que no caen en lunes (ADR-011)
+    return sorted(set(todos_los_lunes()) | set(protocolo.fechas_piloto()))
+
+
 def candidatos(con):
     con.execute("""create or replace temp table c (lunes date, item_key varchar, candidate_source varchar,
                    source_snapshot date)""")
-    for t in todos_los_lunes():
+    for t in fechas_de_candidatos():
         con.execute("insert into c select $t, item_key, candidate_source, source_snapshot from items_abiertos($t)",
                     {"t": t})
     return """
@@ -133,11 +138,17 @@ def items_versionados(silver):
 
 
 def lunes_de_consultas():
+    # fecha de decision -> rol -> corte. el piloto diario repite los lunes de C1 con su rol propio, para que todas
+    # sus fechas queden en una sola carpeta de features (ADR-011)
     roles = {}
     for t in protocolo.lunes_evaluados():
-        roles.setdefault(t, set()).add("evaluacion")
+        roles.setdefault(t, {})["evaluacion"] = protocolo.corte_de(t)
+    for t in protocolo.lunes_confirmacion():
+        roles.setdefault(t, {})["confirmacion"] = protocolo.corte_de(t)
+    for t in protocolo.fechas_piloto():
+        roles.setdefault(t, {})["diario"] = protocolo.CORTE_PILOTO
     for t in protocolo.lunes_entrenamiento_todos():
-        roles.setdefault(t, set()).add("entrenamiento")
+        roles.setdefault(t, {})["entrenamiento"] = None
     return dict(sorted(roles.items()))
 
 
@@ -172,9 +183,9 @@ def consultas_y_perfiles(con):
         n_cand = con.execute("select count(*) from items_abiertos($t)", p).fetchone()[0]
         con.execute("""insert into impedidos select $t, count(*), count(*) filter (where actor_id in (select actor_id from impedido))
                        from activos""", p)
-        for rol in sorted(roles):
-            sal = "" if rol == "evaluacion" else "|e"
-            n = protocolo.CONSULTAS_EVALUACION if rol == "evaluacion" else protocolo.CONSULTAS_ENTRENAMIENTO
+        for rol, corte in sorted(roles.items()):
+            sal = "|e" if rol == "entrenamiento" else ""
+            n = protocolo.CONSULTAS_ENTRENAMIENTO if rol == "entrenamiento" else protocolo.CONSULTAS_EVALUACION
             con.execute(f"""
                 insert into q
                 select $rol || '|' || actor_id || '|' || $t, actor_id || '|' || $t, $rol, actor_id, $t, $corte, orden,
@@ -182,8 +193,7 @@ def consultas_y_perfiles(con):
                 from (select *, row_number() over (order by md5(actor_id || '|' || $t || '{sal}')) as orden
                       from activos where actor_id not in (select actor_id from impedido))
                 where orden <= {n}""",
-                        {**p, "rol": rol, "corte": protocolo.corte_de(t) if rol == "evaluacion" else None,
-                         "n_cand": n_cand})
+                        {**p, "rol": rol, "corte": corte, "n_cand": n_cand})
         con.execute("create or replace temp table s as select distinct actor_id from q where lunes = $t", p)
         con.execute("""
             insert into e
