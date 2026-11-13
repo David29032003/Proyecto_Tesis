@@ -1,7 +1,7 @@
 # comandos del proyecto. en windows make viene de winget (GnuWin32.Make); sin make se corre cada linea a mano.
 PY = python
 
-.PHONY: verificar ingesta plata contratos test test-determinismo todo lock oro texto features baselines m2 ablacion m3 sensibilidad modelos reporte evaluacion permutacion diario frio frio-posterior fase3b
+.PHONY: verificar ingesta plata contratos test test-determinismo todo lock oro texto features baselines m2 ablacion m3 sensibilidad modelos reporte evaluacion permutacion diario frio frio-posterior fase3b api tablero sbom cobertura-frio padron embeddings m5
 
 # revisa que ningun archivo de bronze haya cambiado
 verificar:
@@ -66,6 +66,16 @@ sensibilidad:
 
 modelos: baselines m2 ablacion m3
 
+# ---- ADR-015: M5, embeddings densos de texto
+
+# embeddings de los items con un modelo pre-entrenado y congelado, desde la cache local (~2 h en CPU)
+embeddings:
+	$(PY) ml/embeddings.py
+
+# M5a (M2 + x_emb_cos) y M5b (x_texto_cos reemplazada), con los hiperparametros de M2
+m5:
+	$(PY) ml/experimento.py m5
+
 # ---- fase 3b (docs/adr/ADR-011-fuga-frecuencia-y-arranque-en-frio.md)
 
 # prueba de fuga sobre M2: etiquetas barajadas, una feature sola y familias permutadas
@@ -91,6 +101,30 @@ reporte:
 	$(PY) ml/reporte.py
 
 evaluacion: oro texto features modelos fase3b reporte
+
+# ---- fase 4 (docs/adr/ADR-012-servicio-local-y-seguridad.md)
+
+# API local del recomendador: solo 127.0.0.1, no se expone (ADR-008)
+api:
+	$(PY) -m uvicorn servicio.api:app --host 127.0.0.1 --port 8000
+
+# tablero del piloto sobre la API (en otra terminal)
+tablero:
+	$(PY) -m streamlit run servicio/tablero.py
+
+# SBOM del proyecto desde requirements.lock (H-13)
+sbom:
+	$(PY) pipelines/sbom.py
+
+# padron reducido del RUC (SUNAT) -> departamento por RUC, mas la validacion del supuesto temporal (ADR-014).
+# el zip se descarga a data/bronze/sunat/snapshot=<fecha>/ y se registra con make verificar
+padron:
+	$(PY) pipelines/padron_sunat.py
+
+# cobertura del dato de region (remype + onboarding) para los proveedores sin historial
+cobertura-frio:
+	$(PY) pipelines/cobertura_frio.py --rol evaluacion
+	$(PY) pipelines/cobertura_frio.py --rol entrenamiento
 
 # versiones exactas de las dependencias instaladas
 lock:

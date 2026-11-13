@@ -46,6 +46,10 @@ FAMILIAS = {
 }
 FEATURES = [f for fs in FAMILIAS.values() for f in fs]
 CATEGORICAS = ["i_familia"]
+# x_emb_cos se escribe en los parquet pero NO entra en FEATURES: M2 y todo lo de las fases 2 y 3 se entrenan
+# con las 44 columnas de arriba y se reproducen igual. M5 la pide aparte (ADR-015), igual que ml/frio.py pide
+# las suyas. Si falta data/gold/embeddings la columna sale nula y nada mas cambia.
+EXTRA = ["x_emb_cos"]
 FAMILIAS_PROCESO = ["Adjudicación Abreviada", "Adjudicación Simplificada", "Comparación de Precios",
                     "Concurso Público", "Licitación Pública", "Otros", "Régimen/Proc. Especial", "Subasta Inversa"]
 
@@ -81,6 +85,17 @@ class Contexto:
             ejecutar(con, f.read())
         self.X = sp.load_npz(f"{texto}/items_tfidf.npz").tocsr()
         self.huella = {"oro": ultima_corrida(gold), "texto_sha256": json.load(open(f"{texto}/meta.json"))["sha256"]}
+        # embeddings de M5 (ADR-015). mmap: solo se leen las filas que hace falta, asi no entra 1 GB a memoria
+        emb = f"{gold}/embeddings"
+        self.E = None
+        if os.path.exists(f"{emb}/items_emb.npy"):
+            E = np.load(f"{emb}/items_emb.npy", mmap_mode="r")
+            n = ejecutar(con, "select count(*) from it").fetchone()[0]
+            if E.shape[0] != n:
+                sys.exit(f"ERROR: items_emb.npy tiene {E.shape[0]} filas y hay {n} items. "
+                         f"la matriz quedo a medias o es de otra corrida: rehacer con make embeddings")
+            self.E = E
+            self.huella["emb_sha256"] = json.load(open(f"{emb}/meta.json"))["sha256"]
 
     def lunes(self, t, rol):
         p = {"t": t, "rol": rol, "regla": self.regla}
@@ -121,7 +136,8 @@ class Contexto:
         self.popularidad(p)
         tabla = ejecutar(con, SQL_PARES, p).to_arrow_table()
         cos = self.texto(tabla)
-        return tabla.append_column("x_texto_cos", pa.array(cos, pa.float32()))
+        tabla = tabla.append_column("x_texto_cos", pa.array(cos, pa.float32()))
+        return tabla.append_column("x_emb_cos", pa.array(self.embedding(tabla), pa.float32()))
 
     def historial(self, p):
         # lo que cada proveedor de la muestra ya habia hecho en t (regla de atribucion v1 o v2, con su peso)
@@ -180,6 +196,30 @@ class Contexto:
         qi = tabla.column("qi").to_numpy()
         ci = tabla.column("ci").to_numpy()
         return S[qi, ci]
+
+    def embedding(self, tabla):
+        # lo mismo que texto(), en el espacio denso de ml/embeddings.py (ADR-015). el perfil del proveedor es
+        # la suma pesada de los embeddings de sus ofertas conocidas en t, normalizada
+        if self.E is None:
+            return np.full(tabla.num_rows, np.nan, dtype=np.float32)
+        con = self.con
+        nq = ejecutar(con, "select count(*) from q").fetchone()[0]
+        filas_c = ejecutar(con, "select fila from cand order by ci").fetchnumpy()["fila"]
+        h = ejecutar(con, """select q.qi, h.fila, sum(h.peso) as w from h join q using (actor_id)
+                           where not h.es_gano group by 1, 2""").fetchnumpy()
+        P = np.zeros((nq, self.E.shape[1]), dtype=np.float32)
+        if len(h["qi"]):
+            # del mmap solo se leen las filas que aparecen, no la matriz entera
+            filas_h = np.unique(h["fila"])
+            Eh = np.asarray(self.E[filas_h], dtype=np.float32)
+            A = sp.csr_matrix((h["w"].astype(np.float32),
+                               (h["qi"], np.searchsorted(filas_h, h["fila"]))), shape=(nq, len(filas_h)))
+            P = normalize(A @ Eh).astype(np.float32)
+        orden = np.argsort(filas_c, kind="stable")
+        C = np.empty((len(filas_c), self.E.shape[1]), dtype=np.float32)
+        C[orden] = self.E[filas_c[orden]]                     # lectura ordenada, resultado en orden de ci
+        S = P @ C.T
+        return S[tabla.column("qi").to_numpy(), tabla.column("ci").to_numpy()]
 
 
 SQL_PARES = f"""
@@ -255,7 +295,7 @@ def main(regla="v1", solo=None, datos=RAIZ):
     ctx = Contexto(datos, regla)
     base = carpeta_features(datos, regla)
     meta_ruta = os.path.join(base, "_meta.json")
-    meta = {"regla": regla, "features": FEATURES, "familias": FAMILIAS, **ctx.huella,
+    meta = {"regla": regla, "features": FEATURES, "familias": FAMILIAS, "extra": EXTRA, **ctx.huella,
             "codigo_sha256": sha256(os.path.abspath(__file__))}
     previo = json.load(open(meta_ruta, encoding="utf-8")) if os.path.exists(meta_ruta) else None
     rehacer = previo != meta

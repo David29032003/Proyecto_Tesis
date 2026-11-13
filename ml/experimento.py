@@ -9,6 +9,7 @@
 #      python ml/experimento.py diario        piloto de decision diaria en C1 (ADR-011)
 #      python ml/experimento.py frio          M4 y enrutador para proveedores sin historial (ADR-011)
 #      python ml/experimento.py frio_posterior   M4 partido por acreditacion remype (analisis posterior)
+#      python ml/experimento.py m5           embeddings densos de texto frente a tf-idf (ADR-015)
 #
 # lo que se elige (pesos de M1, hiperparametros de M2 y M3, el baseline B) se elige solo con el corte V.
 
@@ -470,6 +471,81 @@ def criterio_m4(por, corte):
     return {"sin_historial": frias, "todas_las_consultas": todas, "decision": decision}
 
 
+# ---------------------------------------------------------------- ADR-015: M5, embeddings densos de texto
+
+def columnas_m5():
+    # M5a suma la columna densa a las 44 de M2; M5b reemplaza la de tf-idf por la densa
+    emb = ft.EXTRA[0]
+    return {"M5a": ft.FEATURES + [emb],
+            "M5b": [emb if c == "x_texto_cos" else c for c in ft.FEATURES]}
+
+
+def m5():
+    # ADR-015: no se corre grilla nueva. se usan los hiperparametros que M2 eligio en V, porque ajustar la
+    # grilla para M5 y no para M2 sesgaria la comparacion a favor de M5
+    t0 = time.time()
+    base = ft.carpeta_features()
+    meta = json.load(open(os.path.join(base, "_meta.json"), encoding="utf-8"))
+    if ft.EXTRA[0] not in meta.get("extra", []):
+        sys.exit(f"ERROR: las features no traen {ft.EXTRA[0]}. correr make embeddings y make features")
+    params = json.load(open(os.path.join(EXPERIMENTOS, "m2", "resumen.json"), encoding="utf-8"))["params"]
+    cols = columnas_m5()
+    print(f"params de M2: {params}")
+
+    print("1. un modelo por corte y por variante")
+    modelos, infos, importancia = {}, {}, {}
+    salida = carpeta("m5")
+    for corte in TODOS:
+        entren, valid = mo.datos_entrenamiento(corte, base, columnas=ft.FEATURES + ft.EXTRA)
+        for nombre, columnas in cols.items():
+            m, info = mo.entrenar_m2(entren, valid, params, columnas)
+            m.save_model(os.path.join(salida, f"modelo_{nombre}_{corte}.txt"))
+            modelos[(nombre, corte)] = m
+            infos[f"{nombre}_{corte}"] = info
+            importancia[f"{nombre}_{corte}"] = dict(zip(columnas, m.feature_importance("gain").round(1).tolist()))
+            print(f"   {nombre} {corte}: {info['mejor_iteracion']} arboles", flush=True)
+
+    print("2. evaluacion en V y C1-C4")
+    por, conc = evaluar({n: (lambda c, df, n=n, co=cols[n]: mo.puntaje_m2(modelos[(n, c)], df, co))
+                         for n in cols}, TODOS)
+
+    # cuanto de la ganancia se lleva cada representacion de texto dentro de M5a
+    reparto = {}
+    for corte in protocolo.PRUEBA:
+        g = importancia[f"M5a_{corte}"]
+        total = sum(g.values()) or 1
+        reparto[corte] = {c: round(100 * g.get(c, 0) / total, 2) for c in ("x_texto_cos", "x_emb_cos")}
+
+    resumen = {"params": params, "columnas": cols, "entrenamiento": infos, "importancia_gain": importancia,
+               "reparto_texto_pct": reparto, "concentracion": conc,
+               "modelos": {n: ev.resumen_modelo(por[por["modelo"] == n]) for n in cols},
+               "criterio": {n: criterio_m5(por[por["modelo"] == n], n) for n in cols},
+               "emb": json.load(open(os.path.join(RAIZ, "data", "gold", "embeddings", "meta.json"),
+                                     encoding="utf-8"))}
+    guardar("m5", por, resumen)
+    registro("m5", {"params": params, "columnas": cols}, t0)
+    imprimir(resumen["modelos"])
+    for n in cols:
+        print(f"{n}: " + json.dumps(resumen["criterio"][n]["decision"], ensure_ascii=False))
+    print("\nreparto de la ganancia dentro de M5a (% del total):")
+    for corte, r in reparto.items():
+        print(f"  {corte}: x_texto_cos={r['x_texto_cos']}%  x_emb_cos={r['x_emb_cos']}%")
+
+
+def criterio_m5(por_m5, nombre):
+    # mismo criterio del ADR-007 que se le aplico a M3, porque M5 ocupa esa casilla
+    m2 = leer_por_consulta("m2", "M2")
+    comp = ev.comparar(por_m5, m2)
+    cortes = [c for c in protocolo.PRUEBA if comp[c]["relativa"] is not None and comp[c]["relativa"] >= 0.05]
+    seg = relativa_por_segmento(por_m5, m2)
+    frios = seg.get("con_historial=False", {}).get("relativa")
+    decision = {"variante": nombre, "cortes_con_5pct_o_mas": cortes, "condicion_cortes": len(cortes) >= 3,
+                "ic95_prueba": comp["prueba"]["ic95"], "condicion_ic": comp["prueba"]["ic95"][0] > 0,
+                "relativa_sin_historial": frios, "condicion_sin_historial": frios is not None and frios >= -0.05}
+    decision["adopta"] = all(decision[k] for k in ["condicion_cortes", "condicion_ic", "condicion_sin_historial"])
+    return {"comparacion": comp, "segmentos": seg, "decision": decision}
+
+
 def imprimir(modelos):
     for n, r in modelos.items():
         linea = "  ".join(f"{c}={r[c]['ndcg@10']['media']:.4f}" for c in TODOS if c in r)
@@ -480,7 +556,7 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     pasos = {"baselines": baselines, "m2": m2, "ablacion": ablacion, "sensibilidad": sensibilidad,
              "permutacion": permutacion, "diario": diario, "frio": frio,
-             "frio_posterior": frio_posterior}
+             "frio_posterior": frio_posterior, "m5": m5}
     if len(sys.argv) > 1 and sys.argv[1] == "m3":
         import dos_torres
         dos_torres.main()

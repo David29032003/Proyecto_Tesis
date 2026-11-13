@@ -152,7 +152,7 @@ def test_m4_solo_usa_lo_que_existe_sin_historial():
 
 @pytest.mark.skipif(not os.path.isdir(f"{FEATS}/evaluacion"), reason="faltan las features (make features)")
 def test_features_frias_no_cambian_si_se_borra_el_futuro():
-    # f_depto_remype sale de la acreditacion mas reciente anterior a t: borrar lo posterior no la puede mover
+    # f_depto_declarado sale de la region declarada mas reciente anterior a t: borrar lo posterior no la mueve
     import frio as fri
     t = LUNES_PRUEBA
     df = pd.read_parquet(f"{FEATS}/evaluacion/lunes={t}.parquet", columns=["actor_id", "item_key", "lunes"])

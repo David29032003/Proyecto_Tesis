@@ -1,0 +1,18 @@
+{
+  "fuente": "sunat",
+  "snapshot": "2026-11-12",
+  "archivo": "padron_reducido_ruc.zip",
+  "ruta": "data/bronze/sunat/snapshot=2026-11-12/padron_reducido_ruc.zip",
+  "url_origen": "http://www2.sunat.gob.pe/padron_reducido_ruc.zip",
+  "pagina_portal": "https://orientacion.sunat.gob.pe/padron-reducido-del-ruc-para-descarga",
+  "url_verificada_en": "2026-11-12",
+  "fecha_descarga": "2026-11-12T17:53:01-05:00",
+  "bytes": 395011571,
+  "sha256": "618f5d2dc920c8673ad37c875edfa0e6d1ed3f804ea59d28afab62c03eae8291",
+  "formato": "zip",
+  "filas": 18524016,
+  "columnas": 16,
+  "huella_esquema": "8a0549fceafb",
+  "paginas": "1 miembros",
+  "version_script": "bronze_manifest.py v2"
+}

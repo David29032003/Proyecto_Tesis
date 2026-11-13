@@ -14,7 +14,7 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BRONZE = os.path.join(RAIZ, "data", "bronze")
 MANIFESTS = os.path.join(RAIZ, "data", "manifests")
 CSV_MANIFEST = os.path.join(MANIFESTS, "bronze_manifest.csv")
-VERSION_SCRIPT = "bronze_manifest.py v1"
+VERSION_SCRIPT = "bronze_manifest.py v2"   # v2: formato zip y fuente sunat (ADR-014)
 
 # enlaces tomados del portal CONOSCE datos abiertos (consultado el 2026-10-11 y 2026-10-18)
 BASE_ARCHIVOS = "https://conosce.osce.gob.pe/buscador/assets/67ae6c4a/reportes"
@@ -33,6 +33,9 @@ PORTAL = {
     "consorcios": ("consorcios", "proveedores"),
     "sanciones": ("sancionados", "penalidades"),
 }
+# padron reducido del RUC (SUNAT), fuera del portal CONOSCE (ADR-014)
+SUNAT_ARCHIVO = "http://www2.sunat.gob.pe/padron_reducido_ruc.zip"
+SUNAT_PAGINA = "https://orientacion.sunat.gob.pe/padron-reducido-del-ruc-para-descarga"
 # los csv de sanciones estan en carpetas distintas del servidor
 CARPETA_SANCIONES = {"sancionados.csv": "sancionados", "sancionados_multa.csv": "sancionados",
                      "inhabilitaciones_judiciales.csv": "inhabilitaciones"}
@@ -51,17 +54,22 @@ def sha256(ruta):
 
 
 def formato(ruta):
-    # se mira el contenido, no solo la extension
+    # se mira el contenido, no solo la extension. un xlsx tambien empieza con PK, asi que para distinguirlo
+    # de un zip cualquiera se busca el [Content_Types].xml que solo trae el formato de office
     with open(ruta, "rb") as f:
         inicio = f.read(4)
     if inicio == b"PK\x03\x04":
-        return "xlsx (zip)"
+        import zipfile
+        with zipfile.ZipFile(ruta) as zf:
+            return "xlsx (zip)" if "[Content_Types].xml" in zf.namelist() else "zip"
     if inicio == b"%PDF":
         return "pdf"
     return "texto"
 
 
 def url_de(fuente, archivo):
+    if fuente == "sunat":
+        return SUNAT_ARCHIVO, SUNAT_PAGINA
     if fuente not in PORTAL:
         return "", ""                      # remype: no se registro la url al descargar
     carpeta, pagina = PORTAL[fuente]
@@ -92,6 +100,19 @@ def describir(ruta, fmt):
             huella = hashlib.md5("|".join(enc).encode()).hexdigest()[:12]
         else:
             columnas = f"{len(wb.sheet_names)} hojas"
+    elif fmt == "zip":
+        # el padron reducido es un zip con un txt separado por |: se describe el txt de adentro
+        import zipfile
+        with zipfile.ZipFile(ruta) as zf:
+            miembros = zf.infolist()
+            paginas = f"{len(miembros)} miembros"
+            txt = [m for m in miembros if m.filename.lower().endswith(".txt")]
+            if txt:
+                with zf.open(txt[0]) as f:
+                    enc = f.readline().decode("latin-1").strip().upper().split("|")
+                    filas = sum(1 for _ in f)
+                columnas = len(enc)
+                huella = hashlib.md5("|".join(enc).encode()).hexdigest()[:12]
     elif fmt == "pdf":
         import pymupdf
         paginas = pymupdf.open(ruta).page_count
@@ -128,7 +149,8 @@ def generar():
         url, pagina = url_de(fuente, archivo)
         fecha = dt.datetime.fromtimestamp(os.path.getmtime(ruta)).astimezone().isoformat(timespec="seconds")
         fila = {"fuente": fuente, "snapshot": snap.split("=")[1], "archivo": archivo, "ruta": rel,
-                "url_origen": url, "pagina_portal": pagina, "url_verificada_en": "2026-10-11" if url else "",
+                "url_origen": url, "pagina_portal": pagina,
+                "url_verificada_en": ("2026-11-12" if fuente == "sunat" else "2026-10-11") if url else "",
                 "fecha_descarga": fecha, "bytes": os.path.getsize(ruta), "sha256": huella_archivo,
                 "formato": fmt, "filas": filas, "columnas": columnas, "huella_esquema": huella,
                 "paginas": paginas, "version_script": VERSION_SCRIPT}
