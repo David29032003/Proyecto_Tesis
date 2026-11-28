@@ -1,7 +1,7 @@
 # comandos del proyecto. en windows make viene de winget (GnuWin32.Make); sin make se corre cada linea a mano.
 PY = python
 
-.PHONY: verificar ingesta plata contratos test test-determinismo todo lock oro texto features baselines m2 ablacion m3 sensibilidad modelos reporte evaluacion permutacion diario frio frio-posterior fase3b api tablero sbom cobertura-frio padron embeddings m5
+.PHONY: verificar ingesta plata contratos test test-determinismo todo lock oro texto features baselines m2 ablacion m3 sensibilidad modelos reporte evaluacion permutacion diario frio frio-posterior fase3b api tablero sbom cobertura-frio padron embeddings m5 m6 m7 m2-igual
 
 # revisa que ningun archivo de bronze haya cambiado
 verificar:
@@ -75,6 +75,21 @@ embeddings:
 # M5a (M2 + x_emb_cos) y M5b (x_texto_cos reemplazada), con los hiperparametros de M2
 m5:
 	$(PY) ml/experimento.py m5
+
+# ---- ADR-016: M6, BM25 como representacion lexica (necesita items_bm25.npz de make texto)
+# M6a (M2 + x_bm25) y M6b (x_texto_cos reemplazada por x_bm25), con los hiperparametros de M2
+m6:
+	$(PY) ml/experimento.py m6
+
+# ---- ADR-017: M7, reordenamiento por diversidad con MMR sobre el orden de M2 (sin entrenar)
+m7:
+	$(PY) ml/experimento.py m7
+
+# invariante del ADR-015: agregar x_emb_cos a los parquet no puede mover M2, que se entrena con las 44
+# columnas de siempre. Guardar el resumen antes, correr make features y m2, y comparar:
+#   make m2-igual ANTES=ruta/al/resumen_previo.json
+m2-igual:
+	$(PY) pipelines/comparar_resumen.py $(ANTES) data/experimentos/m2/resumen.json
 
 # ---- fase 3b (docs/adr/ADR-011-fuga-frecuencia-y-arranque-en-frio.md)
 

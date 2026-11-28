@@ -96,14 +96,14 @@ Grilla en V, medida solo en las consultas sin historial:
 
 | Entrena con | Parámetros | NDCG@10 en V sin historial | Consultas | Árboles |
 |---|---|---|---|---|
-| todas | `{'num_leaves': 15, 'min_data_in_leaf': 50}` | 0.0211 | 18565 | 279 |
-| todas | `{'num_leaves': 15, 'min_data_in_leaf': 200}` | 0.0178 | 18565 | 64 |
-| todas | `{'num_leaves': 31, 'min_data_in_leaf': 50}` | 0.0200 | 18565 | 154 |
-| todas | `{'num_leaves': 31, 'min_data_in_leaf': 200}` | 0.0167 | 18565 | 143 |
-| solo_frio | `{'num_leaves': 15, 'min_data_in_leaf': 50}` | 0.0199 | 1676 | 62 |
-| solo_frio | `{'num_leaves': 15, 'min_data_in_leaf': 200}` | 0.0172 | 1676 | 59 |
-| solo_frio | `{'num_leaves': 31, 'min_data_in_leaf': 50}` | 0.0229 | 1676 | 114 |
-| solo_frio | `{'num_leaves': 31, 'min_data_in_leaf': 200}` | 0.0244 | 1676 | 118 |
+| todas | `{'num_leaves': 15, 'min_data_in_leaf': 50}` | 0.0623 | 18565 | 298 |
+| todas | `{'num_leaves': 15, 'min_data_in_leaf': 200}` | 0.0576 | 18565 | 121 |
+| todas | `{'num_leaves': 31, 'min_data_in_leaf': 50}` | 0.0667 | 18565 | 110 |
+| todas | `{'num_leaves': 31, 'min_data_in_leaf': 200}` | 0.0563 | 18565 | 60 |
+| solo_frio | `{'num_leaves': 15, 'min_data_in_leaf': 50}` | 0.0687 | 1676 | 57 |
+| solo_frio | `{'num_leaves': 15, 'min_data_in_leaf': 200}` | 0.0672 | 1676 | 58 |
+| solo_frio | `{'num_leaves': 31, 'min_data_in_leaf': 50}` | 0.0627 | 1676 | 30 |
+| solo_frio | `{'num_leaves': 31, 'min_data_in_leaf': 200}` | 0.0722 | 1676 | 53 |
 
 Elegido: entrena con **solo_frio**, `{'num_leaves': 31, 'min_data_in_leaf': 200}`.
 
@@ -113,17 +113,17 @@ El enrutador manda las consultas sin historial a M4 y el resto a M2. Las etiquet
 
 | Corte | M4 | M2 | Diferencia [IC 95 %] | Relativa | Consultas |
 |---|---|---|---|---|---|
-| C5 | 0.0192 | 0.0123 | +0.0069 [-0.0045, +0.0187] | +56.0% | 311 |
+| C5 | 0.0889 | 0.0123 | +0.0766 [+0.0541, +0.1023] | +621.5% | 311 |
 
 Y sobre todas las consultas del corte, para ver que el enrutador no rompa nada:
 
 | Corte | enrutador | M2 | Diferencia [IC 95 %] | Relativa | Consultas |
 |---|---|---|---|---|---|
-| C5 | 0.5336 | 0.5331 | +0.0005 [-0.0003, +0.0014] | +0.1% | 4500 |
+| C5 | 0.5384 | 0.5331 | +0.0053 [+0.0037, +0.0070] | +1.0% | 4500 |
 
-- Gana en las consultas sin historial con el intervalo por encima de 0: **no cumple**.
+- Gana en las consultas sin historial con el intervalo por encima de 0: **cumple**.
 - No baja el NDCG@10 global: **cumple**.
-- Decisión: **no se adopta M4; se queda M2 solo**.
+- Decisión: **se adopta el enrutador M2 + M4**.
 
 ### C1–C4 (exploratorio)
 
@@ -131,11 +131,11 @@ No deciden nada: la feature `f_depto_remype` se diseñó mirando una estadístic
 
 | Corte | M4 | M2 | Diferencia [IC 95 %] | Relativa | Consultas |
 |---|---|---|---|---|---|
-| C1–C4 | 0.0188 | 0.0122 | +0.0066 [+0.0020, +0.0118] | +54.2% | 1851 |
+| C1–C4 | 0.0678 | 0.0122 | +0.0556 [+0.0469, +0.0643] | +456.1% | 1851 |
 
 | Corte | enrutador | M2 | Diferencia [IC 95 %] | Relativa | Consultas |
 |---|---|---|---|---|---|
-| C1–C4 | 0.4981 | 0.4976 | +0.0005 [+0.0001, +0.0008] | +0.1% | 26000 |
+| C1–C4 | 0.5016 | 0.4976 | +0.0040 [+0.0033, +0.0046] | +0.8% | 26000 |
 
 ### Partido por acreditación REMYPE (análisis posterior)
 
@@ -143,7 +143,7 @@ No estaba en el ADR-011: se mira después de ver que el criterio no se cumplió.
 
 | Corte | Con REMYPE | Consultas | M4 | M2 | Diferencia [IC 95 %] |
 |---|---|---|---|---|---|
-| C5 | no | 289 | 0.0118 | 0.0126 | -0.0008 [-0.0107, +0.0098] |
-| C5 | sí | 22 | 0.1170 | 0.0084 | +0.1086 [+0.0291, +0.2176] |
-| C1–C4 | no | 1701 | 0.0138 | 0.0127 | +0.0011 [-0.0032, +0.0056] |
-| C1–C4 | sí | 150 | 0.0759 | 0.0068 | +0.0691 [+0.0365, +0.1024] |
+| C5 | no | 289 | 0.0886 | 0.0126 | +0.0760 [+0.0482, +0.1059] |
+| C5 | sí | 22 | 0.0616 | 0.0084 | +0.0533 [+0.0000, +0.1573] |
+| C1–C4 | no | 1701 | 0.0612 | 0.0127 | +0.0485 [+0.0397, +0.0578] |
+| C1–C4 | sí | 150 | 0.1141 | 0.0068 | +0.1073 [+0.0679, +0.1489] |

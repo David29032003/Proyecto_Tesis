@@ -2,7 +2,7 @@
 
 Proyecto de tesis: un sistema que recomienda a cada proveedor (por su RUC) los procedimientos de contratación del Estado peruano a los que le conviene postular. Usa los datos abiertos de CONOSCE (OECE), el REMYPE (MTPE) y el padrón reducido del RUC (SUNAT). Todo corre en local, con Parquet y DuckDB.
 
-**Estado:** Fases 0 a 5 cerradas. Cada una tiene su resumen en `docs/fase<n>/README.md`:
+**Estado:** Fases 0 a 7 cerradas. Cada una tiene su resumen en `docs/fase<n>/README.md`:
 
 | Fase | Qué cubre | Cierre |
 |---|---|---|
@@ -13,6 +13,8 @@ Proyecto de tesis: un sistema que recomienda a cada proveedor (por su RUC) los p
 | 3b | Prueba de fuga, frecuencia de decisión, arranque en frío | 2026-10-28 |
 | 4 | Servicio local, seguridad y modelo de amenazas | 2026-11-12 |
 | 5 | Decisión de nube: **se sigue local**, ningún criterio del ADR-009 se cumple | 2026-11-12 |
+| 6 | Región declarada del padrón SUNAT (**M4 adoptado**) y embeddings densos | 2026-11-12 |
+| 7 | BM25 (cierre del estudio de texto) y reordenamiento por diversidad con MMR | 2026-11-27 |
 
 ## La escalera de modelos
 
@@ -25,10 +27,14 @@ Cada modelo tiene que ganarle al anterior con un criterio escrito antes de corre
 | M1 | contenido: texto, rubro, entidad, región, monto | 0.4147 | baseline B |
 | **M2** | LightGBM LambdaRank sobre 44 features proveedor × ítem | **0.4976** | **adoptado** |
 | M3 | dos torres (embeddings aprendidos) | 0.2821 | rechazado, −43 % |
-| **M4** | ranker para proveedores sin historial, con la región declarada | 0.0850 en C5 frío (vs 0.0123) | **adoptado** (ADR-014) |
-| M5 | embeddings densos de texto frente a TF-IDF | — | pre-registrado en ADR-015 |
+| **M4** | ranker para proveedores sin historial, con la región declarada | 0.0889 en C5 frío (vs 0.0123) | **adoptado** (ADR-014) |
+| M5a | M2 más una feature de embeddings densos | 0.5033 | rechazado: +1.1 %, el criterio pedía 5 % |
+| M5b | embeddings densos en lugar del TF-IDF | 0.4865 | rechazado, −2.2 % |
+| M6a | M2 más una feature de BM25 | 0.5002 | rechazado: +0.5 % |
+| M6b | BM25 en lugar del coseno TF-IDF | 0.4900 | rechazado, −1.5 % |
+| M7 | MMR: reordenamiento por diversidad sobre M2 | 0.4933 | capa opcional (λ=0.7: +14 % diversidad, −0.9 % NDCG) |
 
-Los resultados completos están en `docs/fase2/resultados.md`, `docs/fase3/resultados.md` y `docs/fase3b/resultados.md`, todos generados con `make reporte`.
+Los resultados completos están en `docs/fase2/resultados.md`, `docs/fase3/resultados.md`, `docs/fase3b/resultados.md`, `docs/fase6/resultados.md` y `docs/fase7/resultados.md`, todos generados con `make reporte`.
 
 ## Estructura
 
@@ -43,13 +49,13 @@ data/
   gold/                               candidatos, consultas, perfiles, features, texto, embeddings, padron
   experimentos/<nombre>/              resumen.json, registro.json y metricas por consulta
 docs/
-  adr/                 decisiones de arquitectura (ADR-001 a ADR-015)
-  fase0..fase5/        resumen y resultados de cada fase
+  adr/                 decisiones de arquitectura (ADR-001 a ADR-017)
+  fase0..fase7/        resumen y resultados de cada fase
   referencias/         informe de auditoría y diagrama
 pipelines/           bronze -> staging -> plata -> oro, mas protocolo, manifest, padron y SBOM
-ml/                  texto, embeddings, features, modelos, dos torres, frio, evaluacion, experimento, reporte
+ml/                  texto, embeddings, features, modelos, dos torres, frio, mmr, evaluacion, experimento, reporte
 servicio/            API local, onboarding, recomendador y tablero (fase 4)
-tests/               unit, temporal, elegibilidad e integracion (76 pruebas)
+tests/               unit, temporal, elegibilidad e integracion (82 pruebas)
 notebooks/           EDA de la fase 0
 ```
 

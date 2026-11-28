@@ -10,6 +10,8 @@
 #      python ml/experimento.py frio          M4 y enrutador para proveedores sin historial (ADR-011)
 #      python ml/experimento.py frio_posterior   M4 partido por acreditacion remype (analisis posterior)
 #      python ml/experimento.py m5           embeddings densos de texto frente a tf-idf (ADR-015)
+#      python ml/experimento.py m6           BM25 como representacion lexica frente al coseno tf-idf (ADR-016)
+#      python ml/experimento.py m7           reordenamiento por diversidad con MMR sobre M2 (ADR-017)
 #
 # lo que se elige (pesos de M1, hiperparametros de M2 y M3, el baseline B) se elige solo con el corte V.
 
@@ -424,8 +426,23 @@ def frio():
     print("4. C1-C4 (exploratorio)")
     por, _ = evaluar(modelos, protocolo.PRUEBA, base)
 
+    print("5. ablacion de las columnas nuevas")
+    ablacion_frio = {}
+    for col in fri.NUEVAS:
+        columnas = [c for c in fri.COLUMNAS if c != col]
+        m4_sin = {c: fri.entrenar(c, base, fr, params, solo_frio, columnas)[0]
+                  for c in list(protocolo.CONFIRMACION)}
+        sin, _ = evaluar({"M4_sin": lambda c, df, cols=columnas: fri.puntaje(
+            m4_sin[c], m2_corte[c], df, fr, cols)}, list(protocolo.CONFIRMACION), base, rol="confirmacion")
+        a = por_c5[por_c5["modelo"] == "M4"]
+        s = sin[sin["modelo"] == "M4_sin"]
+        c5 = list(protocolo.CONFIRMACION)[0]
+        ablacion_frio[col] = ev.comparar(a[~a["con_historial"]], s[~s["con_historial"]])[c5]
+        p = ablacion_frio[col]
+        print(f"   sin {col}: perdida {p['media']:+.4f} [{p['ic95'][0]:+.4f}, {p['ic95'][1]:+.4f}]", flush=True)
+
     resumen = {"grilla": grilla, "entrena_con": grilla[mejor]["entrena_con"], "params": params,
-               "entrenamiento": infos, "concentracion": conc,
+               "entrenamiento": infos, "concentracion": conc, "ablacion_columnas": ablacion_frio,
                "confirmacion": criterio_m4(por_c5, list(protocolo.CONFIRMACION)[0]),
                "exploratorio": criterio_m4(por, "prueba")}
     guardar("frio", pd.concat([por_c5, por], ignore_index=True), resumen)
@@ -468,7 +485,16 @@ def criterio_m4(por, corte):
     decision = {"corte": corte, "gana_en_sin_historial": frias["ic95"][0] > 0,
                 "no_baja_el_global": todas["ic95"][1] >= 0}
     decision["adopta_M4"] = decision["gana_en_sin_historial"] and decision["no_baja_el_global"]
-    return {"sin_historial": frias, "todas_las_consultas": todas, "decision": decision}
+    out = {"sin_historial": frias, "todas_las_consultas": todas, "decision": decision}
+    if corte in protocolo.CONFIRMACION:
+        # C5 se mira por segunda vez desde que el padron SUNAT da la region (ADR-014): se reporta el
+        # intervalo corregido por multiplicidad al lado del que pide el ADR-011
+        llave = ["corte", "lunes", "actor_id"]
+        fa, fb = a[~a["con_historial"]], b[~b["con_historial"]]
+        m = fa[llave + ["ndcg@10"]].merge(fb[llave + ["ndcg@10"]], on=llave, suffixes=("_a", "_b"))
+        out["sin_historial_multiplicidad"] = ev.bootstrap_niveles(
+            m["ndcg@10_a"] - m["ndcg@10_b"], m["actor_id"], niveles=(0.95, 0.975, 0.99))
+    return out
 
 
 # ---------------------------------------------------------------- ADR-015: M5, embeddings densos de texto
@@ -478,6 +504,13 @@ def columnas_m5():
     emb = ft.EXTRA[0]
     return {"M5a": ft.FEATURES + [emb],
             "M5b": [emb if c == "x_texto_cos" else c for c in ft.FEATURES]}
+
+
+def columnas_m6():
+    # M6a suma la columna BM25 a las 44 de M2; M6b reemplaza la de coseno tf-idf por la de BM25 (ADR-016)
+    bm = "x_bm25"
+    return {"M6a": ft.FEATURES + [bm],
+            "M6b": [bm if c == "x_texto_cos" else c for c in ft.FEATURES]}
 
 
 def m5():
@@ -546,6 +579,125 @@ def criterio_m5(por_m5, nombre):
     return {"comparacion": comp, "segmentos": seg, "decision": decision}
 
 
+def correlacion_texto():
+    # correlacion de Pearson entre las tres representaciones de texto sobre los pares de C1-C4 (ADR-016).
+    # dice si x_bm25, x_texto_cos y x_emb_cos miden lo mismo o cosas distintas
+    base = ft.carpeta_features()
+    cols = ["x_texto_cos", "x_emb_cos", "x_bm25"]
+    lunes = sorted({t for c in protocolo.PRUEBA for t in protocolo.lunes_de_corte(c)})
+    partes = []
+    for t in lunes:
+        ruta = os.path.join(base, "evaluacion", f"lunes={t}.parquet")
+        if os.path.exists(ruta):
+            partes.append(pd.read_parquet(ruta, columns=cols))
+    d = pd.concat(partes, ignore_index=True).dropna()
+    r = d.corr(method="pearson")
+    return {"pares": int(len(d)),
+            "tfidf_bm25": round(float(r.loc["x_texto_cos", "x_bm25"]), 3),
+            "tfidf_emb": round(float(r.loc["x_texto_cos", "x_emb_cos"]), 3),
+            "bm25_emb": round(float(r.loc["x_bm25", "x_emb_cos"]), 3)}
+
+
+def m6():
+    # ADR-016: BM25 como representacion lexica. mismo molde que m5(), con los hiperparametros de M2 (sin grilla nueva)
+    t0 = time.time()
+    base = ft.carpeta_features()
+    meta = json.load(open(os.path.join(base, "_meta.json"), encoding="utf-8"))
+    if "x_bm25" not in meta.get("extra", []):
+        sys.exit("ERROR: las features no traen x_bm25. correr make texto y make features")
+    params = json.load(open(os.path.join(EXPERIMENTOS, "m2", "resumen.json"), encoding="utf-8"))["params"]
+    cols = columnas_m6()
+    print(f"params de M2: {params}")
+
+    print("1. un modelo por corte y por variante")
+    modelos, infos, importancia = {}, {}, {}
+    salida = carpeta("m6")
+    for corte in TODOS:
+        entren, valid = mo.datos_entrenamiento(corte, base, columnas=ft.FEATURES + ["x_bm25"])
+        for nombre, columnas in cols.items():
+            m, info = mo.entrenar_m2(entren, valid, params, columnas)
+            m.save_model(os.path.join(salida, f"modelo_{nombre}_{corte}.txt"))
+            modelos[(nombre, corte)] = m
+            infos[f"{nombre}_{corte}"] = info
+            importancia[f"{nombre}_{corte}"] = dict(zip(columnas, m.feature_importance("gain").round(1).tolist()))
+            print(f"   {nombre} {corte}: {info['mejor_iteracion']} arboles", flush=True)
+
+    print("2. evaluacion en V y C1-C4")
+    por, conc = evaluar({n: (lambda c, df, n=n, co=cols[n]: mo.puntaje_m2(modelos[(n, c)], df, co))
+                         for n in cols}, TODOS)
+
+    # cuanto de la ganancia se lleva cada representacion de texto dentro de M6a
+    reparto = {}
+    for corte in protocolo.PRUEBA:
+        g = importancia[f"M6a_{corte}"]
+        total = sum(g.values()) or 1
+        reparto[corte] = {c: round(100 * g.get(c, 0) / total, 2) for c in ("x_texto_cos", "x_bm25")}
+
+    print("3. correlacion entre las tres representaciones de texto")
+    corr = correlacion_texto()
+    print(f"   tf-idf~bm25={corr['tfidf_bm25']}  tf-idf~emb={corr['tfidf_emb']}  bm25~emb={corr['bm25_emb']}")
+
+    resumen = {"params": params, "columnas": cols, "entrenamiento": infos, "importancia_gain": importancia,
+               "reparto_texto_pct": reparto, "correlacion_texto": corr, "concentracion": conc,
+               "modelos": {n: ev.resumen_modelo(por[por["modelo"] == n]) for n in cols},
+               "criterio": {n: criterio_m5(por[por["modelo"] == n], n) for n in cols},
+               "bm25": {k: meta_texto()[k] for k in ("bm25_k1", "bm25_b", "bm25_avgdl")}}
+    guardar("m6", por, resumen)
+    registro("m6", {"params": params, "columnas": cols}, t0)
+    imprimir(resumen["modelos"])
+    for n in cols:
+        print(f"{n}: " + json.dumps(resumen["criterio"][n]["decision"], ensure_ascii=False))
+
+
+def meta_texto():
+    return json.load(open(os.path.join(RAIZ, "data", "gold", "texto", "meta.json"), encoding="utf-8"))
+
+
+def m7():
+    # ADR-017: reordenamiento por diversidad con MMR sobre el orden de M2. no entrena nada: lee los modelos de M2
+    # ya guardados y la matriz tf-idf, y barre lam. no se le aplica el criterio de +5 % (MMR solo puede bajar NDCG):
+    # se mide el canje relevancia-diversidad
+    import mmr
+    t0 = time.time()
+    m2mods = {c: lgb.Booster(model_file=os.path.join(EXPERIMENTOS, "m2", f"modelo_{c}.txt")) for c in protocolo.PRUEBA}
+    Xn, fila_de = mmr.cargar_texto()
+
+    def puntaje(corte, df, lam):
+        s = mo.puntaje_m2(m2mods[corte], df)
+        Smat = ev.matriz(df, s)
+        Xc = mmr.vectores_candidatos(df, Xn, fila_de)
+        return mmr.reordenar(Smat, Xc, lam).ravel()
+
+    print("1. evaluacion de M2 reordenado, barriendo lambda")
+    por, conc = evaluar({f"MMR_{lam}": (lambda c, df, lam=lam: puntaje(c, df, lam)) for lam in mmr.LAMBDAS},
+                        protocolo.PRUEBA)
+
+    print("2. canje relevancia-diversidad")
+    m2 = leer_por_consulta("m2", "M2")
+    canje, mejor = {}, None
+    for lam in mmr.LAMBDAS:
+        nombre = f"MMR_{lam}"
+        comp = ev.comparar(por[por["modelo"] == nombre], m2)
+        div = {m: round(float(np.mean([conc[nombre][c][m] for c in protocolo.PRUEBA])), 4)
+               for m in ("diversidad@10", "cobertura@10", "gini_items@10", "novedad@10")}
+        caidas = {c: comp[c]["relativa"] for c in protocolo.PRUEBA}
+        ok = all(v is not None and v > -0.05 for v in caidas.values())   # cae menos de 5 % en los cuatro cortes
+        canje[nombre] = {"lambda": lam, "ndcg@10": comp["prueba"]["a"], "ndcg@10_m2": comp["prueba"]["b"],
+                         "relativa_prueba": comp["prueba"]["relativa"], "ic95_prueba": comp["prueba"]["ic95"],
+                         "caida_por_corte": caidas, "dentro_de_5pct": ok, **div}
+        if ok and lam < 1.0:
+            mejor = nombre     # el lam mas agresivo (ultimo del barrido) que se mantiene dentro del 5 %
+        print(f"   lam={lam}: ndcg@10={comp['prueba']['a']:.4f} ({comp['prueba']['relativa']*100:+.1f}%)  "
+              f"diversidad={div['diversidad@10']}  cobertura={div['cobertura@10']}  dentro_5pct={ok}", flush=True)
+
+    resumen = {"lambdas": mmr.LAMBDAS, "cabeza": mmr.CABEZA, "profundidad": mmr.PROFUNDIDAD,
+               "canje": canje, "mejor_dentro_de_5pct": mejor, "concentracion": conc,
+               "modelos": {n: ev.resumen_modelo(por[por["modelo"] == n]) for n in por["modelo"].unique()}}
+    guardar("m7", por, resumen)
+    registro("m7", {"lambdas": mmr.LAMBDAS}, t0)
+    print(f"\nmejor lambda dentro del 5 % de caida: {mejor or 'ninguno'}")
+
+
 def imprimir(modelos):
     for n, r in modelos.items():
         linea = "  ".join(f"{c}={r[c]['ndcg@10']['media']:.4f}" for c in TODOS if c in r)
@@ -556,7 +708,7 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     pasos = {"baselines": baselines, "m2": m2, "ablacion": ablacion, "sensibilidad": sensibilidad,
              "permutacion": permutacion, "diario": diario, "frio": frio,
-             "frio_posterior": frio_posterior, "m5": m5}
+             "frio_posterior": frio_posterior, "m5": m5, "m6": m6, "m7": m7}
     if len(sys.argv) > 1 and sys.argv[1] == "m3":
         import dos_torres
         dos_torres.main()

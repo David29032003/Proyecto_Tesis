@@ -1,0 +1,377 @@
+\documentclass[12pt,a4paper]{article}
+
+% ── Paquetes ──
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{geometry}
+\usepackage{setspace}
+\usepackage{parskip}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{csquotes}
+
+\geometry{left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
+\onehalfspacing
+
+% ── Datos de la portada ──
+\newcommand{\titulo}{Sistema de recomendación de contrataciones públicas para micro y pequeñas empresas del Perú}
+\newcommand{\alumno}{David Reeves Goñi}
+\newcommand{\codigouniversitario}{20210152F}
+\newcommand{\asesor}{César Jesus Lara Avila}
+\newcommand{\curso}{Proyecto de Tesis I — CF4D2}
+
+% ══════════════════════════════════════════════════════════════════
+\begin{document}
+
+% ── Portada ──
+\begin{titlepage}
+\centering
+\vspace*{1cm}
+
+{\large\bfseries UNIVERSIDAD NACIONAL DE INGENIERÍA}\\[4pt]
+{Facultad de Ciencias}\\[2pt]
+{Escuela Profesional de Ciencia de la Computación}\\[2.5cm]
+
+{\Large\bfseries \titulo}\\[2cm]
+
+{\large Primer Entregable}\\[1.5cm]
+
+\begin{tabular}{r l}
+\textbf{Alumno:}  & \alumno \\
+\textbf{Código:}  & \codigouniversitario \\
+\textbf{Asesor:}  & \asesor \\
+\textbf{Curso:}   & \curso \\
+\end{tabular}
+
+\vfill
+Lima, octubre de 2026
+\end{titlepage}
+
+% ── Índice ──
+\tableofcontents
+\newpage
+
+% ══════════════════════════════════════════════════════════════════
+\section{Justificación científica}
+\label{sec:justificacion}
+
+El Estado peruano publica anualmente más 1 millón de oportunidades de contratación a través del sistema CONOSCE [1], y este sistema es controlado por el Organismo Supervisor de las Contrataciones del Estado (OSCE). La MYPE, que representan el 95\,\% de las empresas formales del país, se encuentran ante un problema de sobrecarga de información en la búsqueda de convocatorias relevantes; cada lunes hay un promedio de 2,500 ítems abiertos de bienes y servicios, y un proveedor típico ha postulado a menos de cinco rubros distintos en toda su historia.
+Con un sistema de recomendación que, a partir del historial de postulaciones y del perfil del proveedor, puede ordenar las convocatorias por relevancia, con eso reducir ese costo de búsqueda. El problema tiene tres características que lo diferencian de la recomendación convencional:
+
+\begin{enumerate}
+    \item \textbf{Ítems efímeros.} Cada convocatoria es nueva y nunca se repite, de modo que todos los candidatos son ítems fríos. Por lo que el filtrado colaborativo clásico a nivel de ítem no se aplica [3].
+    \item \textbf{Positive-unlabeled.} Solo se observa quién postuló; que un proveedor no haya ofertado no significa que el ítem no le interese [9].
+    \item \textbf{Temporalidad estricta.} Las fuentes de datos públicas de CONOSCE solo contienen procesos ya adjudicados, lo que introduce un sesgo de selección, por lo que se integro procesos nulos, desiertos o sanciones.
+\end{enumerate}
+
+Este proyecto aborda el diseño, la construcción y la evaluación offline de un recomendador que opera sobre datos íntegramente públicos, respetando las restricciones.
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{Hipótesis y objetivos}
+\label{sec:hipotesis}
+
+\subsection{Hipótesis principal}
+
+Un algoritmo de aprendizaje automático para el ranking (learning-to-rank) que fuzione la similitud textual entre el ítem convocado y el perfil histórico del proveedor, la coincidencia geográfica y de rubro, y la actividad reciente del proveedor puede permitir que las convocatorias abiertas se ordenen de tal manera que el NDCG@10 se supere al de una línea base de contenido con pesos fijos en al menos un 15\,\% relativo, de forma consistente en cuatro cortes temporales agrupados unos con otros que cubren un año fiscal.
+
+\subsection{Objetivo general}
+
+Construir y evaluar un sistema de recomendación de convocatorias públicas para MYPES como proveedores del Perú, usando únicamente las fuentes abiertas del OSCE y del REMYPE [2], en base a un protocolo de evaluación temporal que evite la fuga de información del futuro hacia el entrenamiento.
+
+\subsection{Objetivos específicos}
+
+\begin{enumerate}
+    \item Diseñar un lakehouse local (bronze--silver--gold) Que se pueda ingestar las once fuentes de datos de CONOSCE y del REMYPE, con contratos de esquema, trazabilidad por fila y reglas de tiempo (\emph{as-of}) que garanticen que ninguna feature mire el futuro ocasionando leakage.
+    \item Definir y pre-registrar un protocolo de evaluación temporal con cortes rodantes, un periodo de embargo, métricas principales y criterios de promoción, antes de correr cualquier modelo.
+    \item Implementar una escalera de modelos popularidad segmentada (M0), contenido con pesos fijos (M1), LightGBM LambdaRank (M2) y dos torres en PyTorch (M3) y evaluar cada uno frente al anterior en los cuatro cortes de prueba.
+    \item Verificar la ausencia de fuga de información mediante una prueba de permutación de etiquetas, el análisis de una sola feature y la permutación de familias de features.
+    \item Cuantificar la evaluación si los modelos mantienen su calidad en días distintos al lunes.
+    \item Medir el impacto de un modelo específico para proveedores sin historial (arranque en frío) e identificar qué dato del proveedor lo hace funcionar.
+\end{enumerate}
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{Revisión de antecedentes teóricos y experimentales}
+\label{sec:antecedentes}
+
+% ── 3.1 Recomendación en contratación pública ──
+\subsection{Recomendación en contratación pública}
+
+La aplicación de sistemas de recomendación a compras públicas es un tema reciente y con poca literatura comparada con dominios como el comercio electrónico o el entretenimiento. Los trabajos disponibles hacen énfasis en dos tareas: encontrar proveedores para las licitaciones y la detección de irregularidades en estos procesos.
+
+En el ámbito internacional, García Rodríguez et al. [11] proponen un recomendador de licitantes para subastas de contratación pública en España, basado en Random Forest y entrenado sobre 102\,087 licitaciones del portal español de contratación. Su sistema alcanza una precisión del 31.6\,\% en el top-5 de proveedores sugeridos. Por otro lado, Nai et al. [12] desarrollan un sistema que combina clasificación de quejas en procesos italianos con un recomendador basado en embeddings SBERT y similitud coseno para encontrar licitaciones similares y proveedores adecuados. Ambos trabajos operan sobre datos abiertos de contratación, pero ninguno aborda el problema desde la perspectiva del proveedor que busca oportunidades, que es el enfoque de este proyecto.
+
+A nivel de datos abiertos de contratación, la OCDE reporta que las compras públicas representan en promedio el 12.7\,\% del PIB de los países miembros [13], lo que da una idea de la escala del mercado que las MYPE enfrentan. En el caso peruano, CONOSCE es la plataforma de datos abiertos del OSCE y ofrece información de los procesos de contratación desde 2018 [1]. Hasta donde se ha podido verificar, no se encontró un sistema de recomendación implementado sobre esta fuente.
+
+\subsection{Learning-to-rank}
+
+El problema de ordenar un conjunto de candidatos por relevancia se aborda en la literatura de \emph{information retrieval} con tres familias de métodos: pointwise, pairwise y listwise [4]. En este trabajo se utiliza LambdaRank [5], implementado en LightGBM [6], que optimiza directamente el NDCG sobre listas de candidatos.
+
+La métrica principal, NDCG@10 (\emph{Normalized Discounted Cumulative Gain}), mide la calidad del orden de los diez primeros resultados, penalizando los relevantes que aparecen más abajo [7]. Se usa la variante con ganancia binaria (1 si ofertó, 0 si no).
+
+\subsection{Filtrado colaborativo y retroalimentación implícita}
+
+En dominios donde no hay calificaciones explícitas, la información disponible son acciones implícitas del usuario (clics, compras, postulaciones). Hu et al. [9] proponen tratar estas señales como indicadores de preferencia con niveles de confianza variables, en lugar de como calificaciones directas. Rendle et al. [10] formalizan el problema como uno de ranking personalizado y derivan BPR-Opt, un criterio bayesiano que optimiza directamente el orden entre pares de ítems observados y no observados.
+
+En contratación pública la retroalimentación es implícita por naturaleza: se sabe quién postuló, pero no quién eligió no postular. Además, la factorización matricial clásica [3] requiere que los ítems se repitan para aprender sus representaciones, y en este dominio cada convocatoria es nueva. Por eso el proyecto prioriza features explícitas (texto, rubro, geografía) sobre embeddings de interacción.
+
+\subsection{Evaluación temporal y fuga de información}
+
+En sistemas de recomendación que operan sobre datos temporales, la evaluación con partición aleatoria subestima el error real, porque el modelo ve información futura durante el entrenamiento. La práctica estándar es usar cortes temporales (\emph{temporal splits}): el modelo se entrena con datos anteriores a una fecha y se evalúa con datos posteriores [8].
+
+En este trabajo, el protocolo va un paso más allá: se pre-registró el diseño de los cortes, las métricas y los criterios de promoción antes de correr cualquier modelo, para evitar ajustar las decisiones después de ver los resultados. La prueba de permutación de etiquetas, que entrena un modelo idéntico con las etiquetas barajadas dentro de cada consulta, es una forma de verificar que el modelo no extrae información de una variable que encapsule el resultado [14].
+
+\subsection{Arranque en frío}
+
+El arranque en frío (\emph{cold start}) se produce cuando un usuario o un ítem nuevo no tiene historial de interacciones. En recomendación de productos es un problema ampliamente estudiado; en contratación pública la situación es diferente: todos los ítems son fríos (cada convocatoria es nueva), pero el proveedor puede o no tener historial. Las estrategias habituales incluyen el uso de atributos demográficos o contextuales del usuario y modelos híbridos [15].
+
+En este proyecto, la única señal útil para un proveedor sin historial resultó ser su región geográfica declarada en el REMYPE, lo que convierte el problema en una cuestión de onboarding: se necesita al menos un dato del proveedor para que la recomendación funcione.
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{Presentación de resultados teóricos y/o experimentales}
+\label{sec:resultados}
+
+\subsection{Datos y pipeline}
+
+Se ingresaron 94 archivos de 11 fuentes públicas de CONOSCE [1] y REMYPE [2], en dos snapshots (octubre 2026). El pipeline pasa por tres capas:
+
+\begin{itemize}
+    \item \textbf{Bronze:} archivos originales, sin modificar, con su SHA-256.
+    \item \textbf{Silver:} 11 tablas Parquet limpias, con tipos correctos, texto reparado y reglas de tiempo \emph{as-of} en DuckDB. Las transformaciones se definen en dbt [16].
+    \item \textbf{Gold:} candidatos, features proveedor$\times$ítem y etiquetas, partidos por corte temporal.
+\end{itemize}
+
+Las tablas principales contienen 706\,214 ítems convocados, 1\,691\,985 ofertas y 543\,804 adjudicaciones. Cada lunes hay en la mediana 2\,508 candidatos de bienes y servicios.
+
+\subsection{Protocolo de evaluación}
+
+El protocolo se pre-registró antes de correr cualquier modelo (ADR-010, commit \texttt{505067a}). Define cinco cortes temporales:
+
+\begin{table}[h]
+\centering
+\caption{Cortes temporales del protocolo de evaluación}
+\label{tab:cortes}
+\begin{tabular}{llll}
+\toprule
+Corte & Periodo & Lunes & Uso \\
+\midrule
+V     & Mar--May 2025 & 13 & Validación \\
+C1    & Jun--Ago 2025 & 13 & Prueba \\
+C2    & Sep--Nov 2025 & 13 & Prueba \\
+C3    & Dic 2025--Feb 2026 & 13 & Prueba \\
+C4    & Mar--May 2026 & 13 & Prueba \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+El embargo comienza el 1 de junio de 2026: los procesos convocados después de esa fecha todavía no se adjudicaron al momento del snapshot. Los hiperparámetros se eligen solo en V y no se modifican después de ver C1--C4. Cada corte evalúa hasta 6\,500 consultas (500 proveedores activos $\times$ 13 lunes), y C1--C4 juntos suman 26\,000 consultas.
+
+El entrenamiento usa datos de $c - 104$ a $c - 6$ semanas antes del inicio del corte, y todas las features se calculan \emph{as-of} el lunes de cada consulta, garantizando que no se usa información posterior [8].
+
+\subsection{Escalera de modelos}
+
+\subsubsection{Líneas base: M0 y M1}
+
+M0 es un modelo de popularidad segmentada por el departamento principal del proveedor: ordena los ítems por la cantidad de ofertas del último año en el mismo grupo de rubro. M1 suma la similitud de texto (TF-IDF entre el ítem y el perfil del proveedor), la coincidencia de rubro, entidad y región, y el puntaje de M0, con pesos fijos elegidos en V.
+
+\begin{table}[h]
+\centering
+\caption{NDCG@10 de las líneas base por corte}
+\label{tab:baselines}
+\begin{tabular}{lcccccc}
+\toprule
+Modelo & V & C1 & C2 & C3 & C4 & C1--C4 \\
+\midrule
+Aleatorio       & 0.0023 & 0.0037 & 0.0028 & 0.0034 & 0.0020 & 0.0030 \\
+M0 (popularidad)& 0.0061 & 0.0037 & 0.0034 & 0.0050 & 0.0027 & 0.0037 \\
+M1 (contenido)  & 0.4221 & 0.3979 & 0.3796 & 0.4667 & 0.4147 & 0.4147 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+M0 apenas supera al azar, lo que confirma que la popularidad por sí sola no predice. M1 salta a 0.41 en C1--C4, con la similitud de texto como la señal dominante.
+
+\subsubsection{M2: LightGBM LambdaRank}
+
+M2 usa 44 features proveedor$\times$ítem agrupadas en nueve familias (texto, geografía, entidad, rubro, actividad, monto, ítem, MYPE y popularidad). Se entrenó con LightGBM en modo LambdaRank [5][6], eligiendo hiperparámetros en V (\texttt{num\_leaves}=63, \texttt{min\_data\_in\_leaf}=50).
+
+\begin{table}[h]
+\centering
+\caption{M2 frente a M1: NDCG@10 por corte con intervalo bootstrap}
+\label{tab:m2vsm1}
+\begin{tabular}{lcccl}
+\toprule
+Corte & M2 & M1 & Diferencia & IC 95\,\% \\
+\midrule
+C1 & 0.4723 & 0.3979 & $+$0.0744 & $[+0.0672,\;+0.0810]$ \\
+C2 & 0.4542 & 0.3796 & $+$0.0746 & $[+0.0677,\;+0.0814]$ \\
+C3 & 0.5545 & 0.4667 & $+$0.0878 & $[+0.0793,\;+0.0960]$ \\
+C4 & 0.5093 & 0.4147 & $+$0.0946 & $[+0.0872,\;+0.1024]$ \\
+C1--C4 & 0.4976 & 0.4147 & $+$0.0829 & $[+0.0791,\;+0.0869]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+M2 supera a M1 en los cuatro cortes de prueba, con una mejora del 20\,\% relativo en C1--C4. El intervalo de confianza no incluye 0 en ningún corte. Tampoco se observa caída mayor al 5\,\% en ningún segmento (historial, región, actividad ni estado MYPE). M2 cumple las dos condiciones del criterio pre-registrado y se adopta.
+
+La ablación por familias de features muestra que la similitud de texto es la señal más importante (pérdida de 14.3\,\% del NDCG al quitarla), seguida de la geografía (9.2\,\%) y la entidad (7.8\,\%).
+
+\subsubsection{M3: modelo de dos torres}
+
+M3 (PyTorch, torre de ítem y torre de proveedor con producto punto) alcanza 0.2821 de NDCG@10 en C1--C4, un 43\,\% por debajo de M2. No cumple el criterio de mejora del 5\,\% en al menos tres cortes y no se adopta. Se reporta como resultado negativo. Este resultado es consistente con lo reportado en la literatura para dominios de baja densidad de interacciones [3].
+
+\subsection{Verificación de ausencia de fuga}
+
+Para asegurarse de que el desempeño de M2 no proviene de una variable que encapsule la etiqueta, se realizaron tres pruebas pre-registradas (ADR-011):
+
+\begin{enumerate}
+    \item \textbf{Etiquetas barajadas.} Se reentrenó M2 barajando la etiqueta dentro de cada consulta de entrenamiento [14]. El modelo resultante obtiene 0.0040 de NDCG@10 en C1--C4, que es el 0.8\,\% del valor real (0.4976) y es indistinguible de M0: la diferencia contra M0 es $+0.0003$ con IC $[-0.0006,\;+0.0012]$.
+    \item \textbf{Feature individual.} Ninguna feature distinta de la similitud de texto (\texttt{x\_texto\_cos}) alcanza el umbral de 0.30 de NDCG@10 en V. La segunda feature más alta (\texttt{x\_cubso\_n}) llega a 0.189.
+    \item \textbf{Permutación por familia.} El orden de importancia de las familias al permutar coincide con el de la ablación, con una correlación de Spearman de 0.93.
+\end{enumerate}
+
+El criterio literal pre-registrado (que el modelo barajado quedara dentro del intervalo del aleatorio en los cuatro cortes) no se cumple en C3 y C4, por márgenes de 0.001 a 0.003 de NDCG@10. Esto se debe a que el criterio estaba escrito contra el azar puro, y cualquier modelo que capte la popularidad marginal de los ítems le gana un poco. La comparación que sí informa es contra M0 (popularidad), y ahí no hay diferencia. El criterio quedó reportado como no cumplido, con la nota de que estaba mal especificado.
+
+\subsection{Piloto de decisión diaria}
+
+Con la frecuencia semanal (un lunes), el sistema alcanza el 67.2\,\% de las ofertas a ítems abiertos. Con tres fechas por semana sube a 82.2\,\% (y con siete, al 95.5\,\% según la Fase~2). Lo que se pierde es cobertura, no calidad: el NDCG@10 de M2 en los días lunes es 0.4723 y en los demás días 0.4774; los intervalos se superponen por completo.
+
+Las 471 consultas con un positivo de ventana corta (ítems que nunca están abiertos un lunes) obtienen un NDCG@10 de 0.5304 con M2, por encima del resto (0.4744). Los ítems que la frecuencia semanal no alcanza no son más difíciles de ordenar; simplemente no se muestran.
+
+\subsection{Arranque en frío}
+
+Los proveedores sin historial representan el 7\,\% de las consultas de evaluación. M2 les asigna un NDCG@10 de 0.0122 en C1--C4, cerca del azar (0.0030). Se entrenó un modelo M4 que solo usa las features del ítem, el tipo de RUC y una columna nueva: si el departamento del ítem coincide con la región declarada del proveedor en su acreditación REMYPE [2].
+
+En el corte de confirmación C5 (9 lunes dentro del periodo de embargo, 311 consultas sin historial), M4 obtiene 0.0192 frente a 0.0123 de M2 ($+$56\,\%), pero el intervalo de confianza incluye 0: $[-0.0045,\;+0.0187]$. Con 311 consultas no se alcanza la potencia estadística necesaria. M4 no se adopta.
+
+El análisis posterior (no pre-registrado) revela que todo el efecto está en los proveedores que tienen acreditación REMYPE:
+
+\begin{table}[h]
+\centering
+\caption{M4 vs M2 en consultas sin historial, partido por acreditación REMYPE (C5)}
+\label{tab:frio}
+\begin{tabular}{lccccl}
+\toprule
+Con REMYPE & Consultas & M4 & M2 & Dif. & IC 95\,\% \\
+\midrule
+Sí & 22  & 0.1170 & 0.0084 & $+$0.1086 & $[+0.0291,\;+0.2176]$ \\
+No & 289 & 0.0118 & 0.0126 & $-$0.0008 & $[-0.0107,\;+0.0098]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cuando se conoce la región declarada, el NDCG@10 sube 14 veces y el intervalo no toca 0, incluso con solo 22 consultas. Sin esa información, no hay mejora. Esto convierte el arranque en frío en un problema de onboarding: la intervención que más rinde es pedirle al proveedor nuevo su región al registrarse. El resultado es coherente con la literatura de arranque en frío, donde los atributos demográficos del usuario son la principal fuente de señal cuando no hay historial [15].
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{Discusión de resultados}
+\label{sec:discusion}
+
+\subsection{Qué funciona y por qué}
+
+El resultado central es que M2 supera a M1 en un 20\,\% relativo y de forma consistente en los cuatro cortes de prueba. La señal dominante es la similitud textual entre la descripción del ítem y lo que el proveedor ha ofertado, que por sí sola explica el 57\,\% de la ganancia del modelo y como feature individual alcanza un NDCG@10 de 0.33. Las siguientes familias en importancia son la geografía y la coincidencia con la entidad contratante.
+
+Esto es coherente con la estructura del dominio: las convocatorias son ítems nuevos (nunca se repiten) y lo que permite predecir la postulación es qué tan parecido es el ítem a lo que el proveedor ya hizo. El filtrado colaborativo a nivel de ítem no funciona aquí, como se anticipó a partir del EDA, y el modelo de dos torres (M3) que intenta aprenderlo queda 43\,\% por debajo de M2. García Rodríguez et al. [11] encuentran un patrón similar en el caso español: las features de contenido de la licitación dominan la predicción, por encima de las interacciones históricas.
+
+\subsection{Qué no funciona}
+
+\begin{itemize}
+    \item M3 no logra compensar con embeddings lo que M2 captura con features explícitas. La densidad de la matriz proveedor$\times$ítem es de 0.002\,\%, demasiado baja para aprender representaciones colaborativas [3].
+    \item M4 no se adopta porque el corte de confirmación (311 consultas sin historial) no tiene suficiente potencia estadística. El efecto es positivo y consistente entre C5 y C1--C4, pero el intervalo incluye 0.
+    \item La popularidad segmentada (M0) apenas supera al azar. Saber qué es popular en el rubro del proveedor no predice a cuál convocatoria específica va a postular.
+\end{itemize}
+
+\subsection{Limitaciones del avance actual}
+
+\begin{enumerate}
+    \item \textbf{Evaluación offline.} Todos los resultados son retrospectivos. Falta la evaluación con usuarios reales (Fase~4).
+    \item \textbf{Positive-unlabeled.} La etiqueta es ``ofertó''; que no haya ofertado no significa que el ítem no le interese. Esto subestima el recall real [9].
+    \item \textbf{Sesgo de selección en las fuentes.} Los archivos de convocatorias solo incluyen procesos adjudicados. Los cancelados y los que seguían en marcha al corte del snapshot no aparecen.
+    \item \textbf{Cobertura del REMYPE.} Solo el 8\,\% de las consultas sin historial tiene acreditación REMYPE anterior al lunes. Para el 92\,\% restante no hay ningún dato personal del proveedor.
+    \item \textbf{Frecuencia semanal.} Con un lunes por semana se pierde el 33\,\% de las ofertas. Aumentar la frecuencia mejora la cobertura pero no la calidad.
+    \item \textbf{Criterio de permutación.} El criterio estaba escrito contra el azar en vez de contra la popularidad. La prueba se reporta como no cumplida literalmente, aunque la comparación sustantiva (contra M0) muestra que no hay fuga.
+\end{enumerate}
+
+\subsection{Decisiones transparentes}
+
+Tres modelos no pasaron su criterio (M3, M4 y el criterio literal de permutación) y los tres se reportan como resultados negativos. En los tres casos el protocolo se escribió antes de ver los resultados. El criterio de la prueba de permutación resultó estar mal especificado, y se deja constancia sin modificarlo después.
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{Conclusiones parciales}
+\label{sec:conclusiones}
+
+A la fecha de este avance:
+
+\begin{enumerate}
+    \item Se construyó un lakehouse local con 11 fuentes de CONOSCE y REMYPE, trazabilidad por fila (SHA-256), contratos de esquema y reglas de tiempo \emph{as-of} verificadas con 186 pruebas de dbt y pruebas temporales automatizadas.
+
+    \item Se pre-registró un protocolo de evaluación temporal (ADR-010) con cinco cortes rodantes que cubren un año fiscal, un periodo de embargo y criterios de promoción fijados antes de correr cualquier modelo.
+
+    \item M2 (LightGBM LambdaRank) alcanza un NDCG@10 de 0.4976 en los cuatro cortes de prueba, un 20\,\% por encima de la línea base de contenido, y cumple ambas condiciones del criterio pre-registrado. Es el modelo adoptado.
+
+    \item La prueba de permutación confirma que no hay fuga de información: con etiquetas barajadas, M2 cae al 0.8\,\% de su valor y empata con la popularidad.
+
+    \item La frecuencia semanal pierde cobertura (67\,\%) pero no calidad. Los modelos funcionan igual cualquier día de la semana.
+
+    \item El arranque en frío no se resuelve con los datos disponibles, pero se identificó que la región declarada del proveedor multiplica por 14 el NDCG@10 para quienes la tienen. Es la intervención más rentable para la siguiente fase.
+\end{enumerate}
+
+\subsection{Trabajo pendiente}
+
+\begin{itemize}
+    \item \textbf{Fase 4:} API con autenticación, interfaz de usuario (Streamlit), registro de exposición, modelo de amenazas y SBOM.
+    \item Evaluación con usuarios reales.
+    \item Confirmar con el asesor si se cambia la frecuencia de decisión a diaria (ADR-004) y si se pre-registra un corte más largo para M4.
+    \item Extender la revisión bibliográfica.
+\end{itemize}
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{Bibliografía}
+\label{sec:bibliografia}
+
+\begin{enumerate}
+    \item[{[1]}] Organismo Supervisor de las Contrataciones del Estado. \emph{CONOSCE: Conoce el proceso de las contrataciones del Estado}. \url{https://conosce.osce.gob.pe/}. Accedido: 2026-10-18.
+
+    \item[{[2]}] Ministerio de la Producción del Perú. \emph{Registro Nacional de la Micro y Pequeña Empresa (REMYPE)}. \url{https://www.gob.pe/remype}. Accedido: 2026-10-18.
+
+    \item[{[3]}] Y.~Koren, R.~Bell y C.~Volinsky. Matrix Factorization Techniques for Recommender Systems. \emph{Computer}, 42(8):30--37, 2009. DOI: 10.1109/MC.2009.263.
+
+    \item[{[4]}] T.-Y.~Liu. Learning to Rank for Information Retrieval. \emph{Foundations and Trends in Information Retrieval}, 3(3):225--331, 2009. DOI: 10.1561/1500000016.
+
+    \item[{[5]}] C.~J.~C.~Burges. From RankNet to LambdaRank to LambdaMART: An Overview. Technical Report MSR-TR-2010-82, Microsoft Research, 2010.
+
+    \item[{[6]}] G.~Ke, Q.~Meng, T.~Finley, T.~Wang, W.~Chen, W.~Ma, Q.~Ye y T.-Y.~Liu. LightGBM: A Highly Efficient Gradient Boosting Decision Tree. En \emph{Advances in Neural Information Processing Systems 30 (NeurIPS)}, pp.~3146--3154, 2017.
+
+    \item[{[7]}] K.~J{\"a}rvelin y J.~Kek{\"a}l{\"a}inen. Cumulated Gain-Based Evaluation of IR Techniques. \emph{ACM Transactions on Information Systems}, 20(4):422--446, 2002. DOI: 10.1145/582415.582418.
+
+    \item[{[8]}] P.~G.~Campos, F.~Díez e I.~Cantador. Time-Aware Recommender Systems: A Comprehensive Survey and Analysis of Existing Evaluation Protocols. \emph{User Modeling and User-Adapted Interaction}, 24(1--2):67--119, 2014. DOI: 10.1007/s11257-012-9136-x.
+
+    \item[{[9]}] Y.~Hu, Y.~Koren y C.~Volinsky. Collaborative Filtering for Implicit Feedback Datasets. En \emph{Proceedings of the 8th IEEE International Conference on Data Mining (ICDM)}, pp.~263--272, 2008. DOI: 10.1109/ICDM.2008.22.
+
+    \item[{[10]}] S.~Rendle, C.~Freudenthaler, Z.~Gantner y L.~Schmidt-Thieme. BPR: Bayesian Personalized Ranking from Implicit Feedback. En \emph{Proceedings of the 25th Conference on Uncertainty in Artificial Intelligence (UAI)}, pp.~452--461, 2009.
+
+    \item[{[11]}] M.~J.~García Rodríguez, V.~Rodríguez Montequín, F.~Ortega Fernández y J.~M.~Villanueva Balsera. Bidders Recommender for Public Procurement Auctions Using Machine Learning: Data Analysis, Algorithm, and Case Study with Tenders from Spain. \emph{Complexity}, 2020:1--20, 2020. DOI: 10.1155/2020/8858258.
+
+    \item[{[12]}] R.~Nai, R.~Meo, G.~Morina y P.~Pasteris. Public Tenders, Complaints, Machine Learning and Recommender Systems: A Case Study in Public Administration. \emph{Computer Law \& Security Review}, 51:105887, 2023. DOI: 10.1016/j.clsr.2023.105887.
+
+    \item[{[13]}] OECD. \emph{Government at a Glance 2025: Size of Public Procurement}. \url{https://www.oecd.org/en/publications/government-at-a-glance-2025_0efd0bcd-en/full-report/size-of-public-procurement_6979cd47.html}. Accedido: 2026-10-28.
+
+    \item[{[14]}] M.~Ojala y G.~C.~Garriga. Permutation Tests for Studying Classifier Performance. \emph{Journal of Machine Learning Research}, 11:1833--1863, 2010.
+
+    \item[{[15]}] A.~I.~Schein, A.~Popescul, L.~H.~Ungar y D.~M.~Pennock. Methods and Metrics for Cold-Start Recommendations. En \emph{Proceedings of the 25th Annual International ACM SIGIR Conference on Research and Development in Information Retrieval}, pp.~253--260, 2002. DOI: 10.1145/564376.564421.
+
+    \item[{[16]}] dbt Labs. \emph{dbt: The Data Build Tool}. \url{https://docs.getdbt.com/}. Accedido: 2026-10-24.
+\end{enumerate}
+
+% ══════════════════════════════════════════════════════════════════
+\end{document}

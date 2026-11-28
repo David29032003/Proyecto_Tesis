@@ -17,7 +17,7 @@ La Fase 3b propuso cubrir ese dato con un onboarding (pedirle la región al prov
 
 | Fuente | Cobertura de las consultas frías | Por qué no alcanza |
 |---|---|---|
-| REMYPE | 9.6 % de los proveedores fríos | Solo los que se acreditaron como MYPE, y las acreditaciones del bronze son de 2009–2017 |
+| REMYPE | 7.7 % de los proveedores fríos | Solo los que se acreditaron como MYPE, y las acreditaciones del bronze son de 2009–2017 |
 | `proveedores_registro` (RNP) | — | De sus 76 365 proveedores, 76 332 ganaron algún proceso: estar en la tabla ya es un resultado (Fase 1, ADR-011) |
 | Onboarding del servicio | 0 % | Sin piloto con usuarios |
 
@@ -34,13 +34,16 @@ Se agrega el **padrón reducido del RUC de SUNAT** como tercera fuente de la reg
 
 ### Cobertura que se gana
 
-Sobre los 4 808 proveedores sin historial de las consultas de evaluación:
+Sobre los 1 998 proveedores sin historial de las consultas de evaluación, con el filtro as-of por consulta (`make cobertura-frio`):
 
 | Fuente | Proveedores | Cobertura |
 |---|---|---|
-| REMYPE | 463 | 9.6 % |
-| Padrón SUNAT | 3 316 | 69.0 % |
-| Cualquiera de las dos | 3 383 | **70.4 %** |
+| REMYPE | 154 | 7.7 % |
+| Onboarding del servicio | 0 | 0.0 % |
+| Padrón SUNAT | 1 377 | 68.9 % |
+| Cualquiera de las tres | 1 403 | **70.2 %** |
+
+En las consultas de entrenamiento la cobertura combinada es del 71.9 %.
 
 ### El supuesto temporal, y cuánto cuesta
 
@@ -79,15 +82,41 @@ La diferencia de M4 sobre M2 en las consultas sin historial de C5 (261 proveedor
 
 | Intervalo | Diferencia de NDCG@10 | Excluye 0 |
 |---|---|---|
-| 95.0 % (el del ADR-011) | [+0.0489, +0.0993] | sí |
-| 97.5 % (corregido por 2 miradas) | [+0.0455, +0.1038] | sí |
-| 99.0 % (conservador) | [+0.0421, +0.1087] | sí |
+| 95.0 % (el del ADR-011) | [+0.0540, +0.1013] | sí |
+| 97.5 % (corregido por 2 miradas) | [+0.0504, +0.1051] | sí |
+| 99.0 % (conservador) | [+0.0469, +0.1095] | sí |
 
 La adopción se sostiene incluso al 99 %, así que la multiplicidad no cambia la conclusión.
 
-### `f_pop_depto_item`: una columna que no estaba pre-registrada
+### El resultado
 
-Al construir esto se agregó una tercera columna a M4, `f_pop_depto_item` (ofertas acumuladas en el departamento del ítem, conocidas en `t`, en log1p). **No estaba en el ADR-011.** Se probó por separado, antes de incorporar el padrón, y dio una mejora marginal que no alcanzaba para cruzar el criterio. Se reporta su ablación junto con el resultado de M4 para que la contribución del padrón quede limpia y no confundida con la de esta columna.
+| Corte | Consultas | M4 | M2 | Diferencia [IC 95 %] | Relativa |
+|---|---|---|---|---|---|
+| C5 (confirmación) | 311 | **0.0889** | 0.0123 | +0.0766 [+0.0541, +0.1023] | **+621.5 %** |
+| C1–C4 (exploratorio) | 1 851 | 0.0678 | 0.0122 | +0.0556 [+0.0469, +0.0643] | +456.1 % |
+
+El enrutador no baja el global: en todas las consultas de C5 la diferencia es +0.0053 [+0.0037, +0.0070]. Las dos condiciones del ADR-011 se cumplen y **se adopta M4**.
+
+### `f_pop_depto_item`: una columna que no estaba pre-registrada, y que se sacó
+
+Al construir esto se agregó una tercera columna a M4, `f_pop_depto_item` (ofertas acumuladas en el departamento del ítem, conocidas en `t`, en log1p). **No estaba en el ADR-011**, así que se midió su ablación en C5 antes de decidir si se quedaba:
+
+| Columna | Pérdida al quitarla [IC 95 %] |
+|---|---|
+| `f_depto_declarado` | **+0.0669 [+0.0409, +0.0945]** |
+| `f_tipo_ruc` | +0.0065 [−0.0076, +0.0213] |
+| `f_pop_depto_item` | **−0.0039 [−0.0196, +0.0132]** |
+
+El punto estimado de `f_pop_depto_item` es **negativo**: quitarla no empeora nada. **Se saca.** Con eso M4 queda exactamente con las dos columnas que especificó el ADR-011, y **lo único que cambió en todo el estudio es la fuente de la región**, que es la lectura más limpia posible del pre-registro.
+
+Sacarla además mejoró el resultado, de +590 % a +621.5 % relativo en C5. La ablación del modelo final, ya con dos columnas:
+
+| Columna | Pérdida al quitarla [IC 95 %] |
+|---|---|
+| `f_depto_declarado` | **+0.0640 [+0.0384, +0.0901]** |
+| `f_tipo_ruc` | −0.0044 [−0.0192, +0.0099] |
+
+Esto confirma con el 70 % de cobertura lo que la Fase 3b vio con el 8 %: **todo el efecto está en una sola columna**. `f_tipo_ruc` tampoco aporta —su intervalo cruza 0 y el punto estimado es negativo— pero **se queda, porque estaba pre-registrada**. Quitar una columna pre-registrada después de ver su resultado es justo lo que el protocolo no permite; `f_pop_depto_item` se pudo sacar precisamente porque no lo estaba.
 
 ## Consecuencias
 
@@ -98,6 +127,6 @@ Al construir esto se agregó una tercera columna a M4, `f_pop_depto_item` (ofert
 - Se borra `pipelines/sunat_domicilio.py`, un intento anterior que consultaba la API de apis.net.pe con API key y 25 consultas diarias. El padrón lo reemplaza por completo: es gratuito, masivo y sin credenciales.
 - Límites que se declaran:
   - El padrón es un snapshot sin vigencias. El supuesto está medido (90.5 %, plano por año) pero sigue siendo un supuesto.
-  - La cobertura llega al 70.4 %, no al 100 %: el 29.6 % restante son RUCs sin ubigeo publicado en el padrón. Para ellos M4 sigue sin nada personal del proveedor.
+  - La cobertura llega al 70.2 %, no al 100 %: el resto son RUCs sin ubigeo publicado en el padrón. Para ellos M4 sigue sin nada personal del proveedor.
   - SUNAT actualiza el padrón de forma periódica. Un snapshot nuevo cambia el sha-256 y, en principio, los resultados. El snapshot usado queda fijado en el manifest.
   - C5 se mira por segunda vez. La corrección por multiplicidad se reporta, pero un corte de confirmación nuevo sería mejor.

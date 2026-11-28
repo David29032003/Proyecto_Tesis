@@ -46,10 +46,10 @@ FAMILIAS = {
 }
 FEATURES = [f for fs in FAMILIAS.values() for f in fs]
 CATEGORICAS = ["i_familia"]
-# x_emb_cos se escribe en los parquet pero NO entra en FEATURES: M2 y todo lo de las fases 2 y 3 se entrenan
-# con las 44 columnas de arriba y se reproducen igual. M5 la pide aparte (ADR-015), igual que ml/frio.py pide
-# las suyas. Si falta data/gold/embeddings la columna sale nula y nada mas cambia.
-EXTRA = ["x_emb_cos"]
+# x_emb_cos (M5, ADR-015) y x_bm25 (M6, ADR-016) se escriben en los parquet pero NO entran en FEATURES: M2 y
+# todo lo de las fases 2 y 3 se entrenan con las 44 columnas de arriba y se reproducen igual. M5 y M6 las piden
+# aparte, igual que ml/frio.py pide las suyas. Si falta su fuente en data/gold la columna sale nula y nada mas cambia.
+EXTRA = ["x_emb_cos", "x_bm25"]
 FAMILIAS_PROCESO = ["Adjudicación Abreviada", "Adjudicación Simplificada", "Comparación de Precios",
                     "Concurso Público", "Licitación Pública", "Otros", "Régimen/Proc. Especial", "Subasta Inversa"]
 
@@ -84,6 +84,10 @@ class Contexto:
         with open(os.path.join(RAIZ, "pipelines", "asof_oro.sql"), encoding="utf-8") as f:
             ejecutar(con, f.read())
         self.X = sp.load_npz(f"{texto}/items_tfidf.npz").tocsr()
+        # BM25 de M6 (ADR-016): frecuencias crudas para la consulta del proveedor y pesos BM25 del lado documento.
+        # son del mismo vocabulario que X, asi que la columna y la disciplina temporal son las de x_texto_cos.
+        self.Craw = sp.load_npz(f"{texto}/items_counts.npz").tocsr() if os.path.exists(f"{texto}/items_counts.npz") else None
+        self.B = sp.load_npz(f"{texto}/items_bm25.npz").tocsr() if os.path.exists(f"{texto}/items_bm25.npz") else None
         self.huella = {"oro": ultima_corrida(gold), "texto_sha256": json.load(open(f"{texto}/meta.json"))["sha256"]}
         # embeddings de M5 (ADR-015). mmap: solo se leen las filas que hace falta, asi no entra 1 GB a memoria
         emb = f"{gold}/embeddings"
@@ -137,7 +141,8 @@ class Contexto:
         tabla = ejecutar(con, SQL_PARES, p).to_arrow_table()
         cos = self.texto(tabla)
         tabla = tabla.append_column("x_texto_cos", pa.array(cos, pa.float32()))
-        return tabla.append_column("x_emb_cos", pa.array(self.embedding(tabla), pa.float32()))
+        tabla = tabla.append_column("x_emb_cos", pa.array(self.embedding(tabla), pa.float32()))
+        return tabla.append_column("x_bm25", pa.array(self.bm25(tabla), pa.float32()))
 
     def historial(self, p):
         # lo que cada proveedor de la muestra ya habia hecho en t (regla de atribucion v1 o v2, con su peso)
@@ -196,6 +201,22 @@ class Contexto:
         qi = tabla.column("qi").to_numpy()
         ci = tabla.column("ci").to_numpy()
         return S[qi, ci]
+
+    def bm25(self, tabla):
+        # puntaje BM25 del item candidato (documento) frente al perfil de texto del proveedor (consulta), ADR-016.
+        # misma tabla h as-of t que texto(): la consulta es la suma pesada de las frecuencias crudas de los items a
+        # los que oferto, normalizada en L2; el puntaje es su producto con los pesos BM25 del lado documento (self.B)
+        if self.B is None or self.Craw is None:
+            return np.full(tabla.num_rows, np.nan, dtype=np.float32)
+        con = self.con
+        nq = ejecutar(con, "select count(*) from q").fetchone()[0]
+        filas_c = ejecutar(con, "select fila from cand order by ci").fetchnumpy()["fila"]
+        h = ejecutar(con, """select q.qi, h.fila, sum(h.peso) as w from h join q using (actor_id)
+                           where not h.es_gano group by 1, 2""").fetchnumpy()
+        A = sp.csr_matrix((h["w"].astype(np.float32), (h["qi"], h["fila"])), shape=(nq, self.Craw.shape[0]))
+        Q = normalize(A @ self.Craw)                           # consulta del proveedor: frecuencias crudas, L2
+        S = (Q @ self.B[filas_c].T).toarray().astype(np.float32)
+        return S[tabla.column("qi").to_numpy(), tabla.column("ci").to_numpy()]
 
     def embedding(self, tabla):
         # lo mismo que texto(), en el espacio denso de ml/embeddings.py (ADR-015). el perfil del proveedor es

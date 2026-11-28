@@ -106,17 +106,34 @@ def top_share(x, frac):
     return float(x[:n].sum() / x.sum()) if x.sum() else 0.0
 
 
-def bootstrap(valores, grupos, B=1000, semilla=0):
-    # media e intervalo del 95 % remuestreando grupos (proveedores) con todas sus consultas
+def medias_bootstrap(valores, grupos, B=1000, semilla=0):
+    # medias remuestreando grupos (proveedores) con todas sus consultas
     valores = np.asarray(valores, dtype=float)
     codigos, idx = np.unique(np.asarray(grupos), return_inverse=True)
     suma = np.bincount(idx, weights=valores)
     cuenta = np.bincount(idx).astype(float)
     rng = np.random.default_rng(semilla)
     w = rng.multinomial(len(codigos), np.full(len(codigos), 1 / len(codigos)), size=B)
-    medias = (w @ suma) / (w @ cuenta)
+    return valores, codigos, (w @ suma) / (w @ cuenta)
+
+
+def bootstrap(valores, grupos, B=1000, semilla=0):
+    # media e intervalo del 95 % remuestreando grupos (proveedores) con todas sus consultas
+    valores, codigos, medias = medias_bootstrap(valores, grupos, B, semilla)
     return {"media": float(valores.mean()), "ic95": [float(np.quantile(medias, 0.025)), float(np.quantile(medias, 0.975))],
             "n_consultas": int(len(valores)), "n_proveedores": int(len(codigos))}
+
+
+def bootstrap_niveles(valores, grupos, niveles=(0.95,), B=10_000, semilla=0):
+    # el mismo bootstrap a varios niveles de confianza, para corregir por multiplicidad cuando un corte se
+    # mira mas de una vez (ADR-014). no reemplaza a bootstrap(): se reporta al lado
+    valores, codigos, medias = medias_bootstrap(valores, grupos, B, semilla)
+    out = {"media": float(valores.mean()), "n_consultas": int(len(valores)),
+           "n_proveedores": int(len(codigos)), "B": B}
+    for nivel in niveles:
+        a = (1 - nivel) / 2
+        out[f"ic{nivel * 100:g}"] = [float(np.quantile(medias, a)), float(np.quantile(medias, 1 - a))]
+    return out
 
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

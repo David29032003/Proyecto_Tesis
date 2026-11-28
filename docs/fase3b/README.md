@@ -225,3 +225,9 @@ El arranque en frío **no se resuelve con los datos que hay**, pero ahora se sab
 - `f_depto_remype` cubre el 8 % de las consultas sin historial. Para el otro 92 % no hay nada personal del proveedor.
 - La partición por REMYPE de la sección 3 es posterior a ver el resultado. Hay que pre-registrarla si se quiere usar como criterio.
 - El criterio de la prueba de barajado quedó mal escrito (contra el azar en vez de contra la popularidad). Se corrige en el próximo ADR, no en este.
+
+## Nota posterior (2026-11-12): el estudio 3 quedó superado
+
+Lo que esta fase dejó escrito sobre el arranque en frío sigue siendo correcto como diagnóstico, pero **su conclusión ya no es la última**. La fase identificó que lo que faltaba era la región del proveedor y que el problema era de cobertura (8 %), no de efecto. El padrón reducido del RUC de SUNAT sube esa cobertura al 70.2 % y con eso **M4 pasa el criterio del ADR-011 sin cambiarle una palabra**: en C5 sube de 0.0123 a 0.0889 de NDCG@10, con el intervalo lejos de 0.
+
+El detalle está en el ADR-014 y en `docs/fase6/resultados.md`. Esta sección se deja como estaba, porque es el registro de lo que se sabía el 2026-10-28.

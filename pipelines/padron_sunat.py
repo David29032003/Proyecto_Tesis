@@ -119,9 +119,11 @@ def validar():
         join read_parquet('{SILVER}/actores.parquet') a on a.actor_id = rm.actor_id
         join read_parquet('{PARQUET.replace(chr(92), '/')}') p on p.ruc = a.ruc
         group by 1 order by 1""").fetchall()
+    # mismo universo que pipelines/cobertura_frio.py --rol evaluacion, para que los dos numeros coincidan.
+    # ahi esta la version completa, con el filtro as-of por consulta y el onboarding como tercera fuente
     cobertura = con.execute(f"""
         with frias as (select distinct actor_id from read_parquet('{GOLD}/consultas.parquet')
-                       where con_historial = false)
+                       where con_historial = false and rol = 'evaluacion')
         select count(distinct f.actor_id),
                count(distinct case when p.ruc is not null then f.actor_id end),
                count(distinct case when r.actor_id is not null then f.actor_id end),

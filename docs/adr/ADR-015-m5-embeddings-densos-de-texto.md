@@ -43,7 +43,8 @@ El paso 3 reusa la tabla `h` que `ml/features.py` ya arma as-of `t`, así que la
 
 ### El modelo de embeddings
 
-- `intfloat/multilingual-e5-small`, 384 dimensiones, 12 capas, multilingüe. Se carga **desde la caché local, por ruta de snapshot y con `HF_HUB_OFFLINE=1`**: queda fijado al commit `614241f6` y no hay tráfico de red al correr (ADR-001, local-first).
+- `intfloat/multilingual-e5-small`, 384 dimensiones, 12 capas, vocabulario de 250 037 piezas, arquitectura BERT con tokenizador XLM-RoBERTa. Se carga **desde la caché local, por ruta de snapshot y con `HF_HUB_OFFLINE=1`**: queda fijado al commit `614241f6` y no hay tráfico de red al correr (ADR-001, local-first).
+- **Licencia MIT**, declarada en el README del propio snapshot. Es un artefacto con licencia propia, no un paquete de Python, así que no lo cubre el SBOM de `requirements.lock`: queda registrado acá, al lado de las condiciones de uso de las fuentes de datos (`docs/fase0/condiciones_uso.md`). Las dependencias que trae sí entran al SBOM (`sentence-transformers`, `transformers`, `tokenizers`, `safetensors`, `huggingface-hub`, todas Apache 2.0).
 - **Congelado.** No se ajusta ni se reentrena con datos del proyecto. Nunca ve etiquetas.
 - Se le pone el prefijo `query: ` a todos los textos, que es el uso documentado de e5 para similitud simétrica.
 - `max_seq_length = 128`. La mediana de los ítems es 67 tokens y el percentil 95 es 131, así que trunca la cola larga y no el caso típico.

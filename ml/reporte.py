@@ -2,8 +2,8 @@
 #
 # uso: python ml/reporte.py
 #
-# escribe docs/fase2, docs/fase3 y docs/fase3b/resultados.md. no calcula nada nuevo: solo da formato a lo que
-# dejaron los experimentos, asi que se puede regenerar cuando se quiera.
+# escribe docs/fase2, docs/fase3, docs/fase3b y docs/fase6/resultados.md. no calcula nada nuevo: solo da
+# formato a lo que dejaron los experimentos, asi que se puede regenerar cuando se quiera.
 
 import json, os, sys
 
@@ -351,6 +351,232 @@ def fase3b():
     escribir("fase3b", texto)
 
 
+def fase6():
+    # ADR-014 (region declarada del padron SUNAT) y ADR-015 (M5, embeddings densos)
+    f = leer("frio")
+    m5 = leer("m5")
+    padron = os.path.join(RAIZ, "data", "gold", "padron", "meta.json")
+    pad = json.load(open(padron, encoding="utf-8")) if os.path.exists(padron) else None
+    texto = ["# Fase 6: la región declarada y los embeddings densos", "",
+             "Generado con `make reporte`. Decisiones y criterios: ADR-014 y ADR-015.", ""]
+
+    if pad:
+        v = pad.get("validacion", {})
+        texto += ["## 1. El padrón reducido del RUC como fuente de región (ADR-014)", "",
+                  f"Snapshot `{pad['snapshot']}`, {pad['rucs_con_departamento']:,} RUCs con departamento "
+                  f"de {pad['rucs_con_departamento'] + pad['rucs_sin_ubigeo']:,} en el archivo "
+                  f"({pad['rucs_sin_ubigeo']:,} no publican ubigeo).", ""]
+        if "cobertura_consultas_frias" in v:
+            c = v["cobertura_consultas_frias"]
+            texto += ["### Cobertura de la región en los proveedores sin historial", "",
+                      tabla(["Fuente", "Proveedores", "Cobertura"],
+                            [["REMYPE", f"{c['solo_remype']:,}", f"{c['pct_remype']} %"],
+                             ["Padrón SUNAT", f"{c['solo_sunat']:,}", f"{c['pct_sunat']} %"],
+                             ["Cualquiera", f"{c['cualquiera']:,}", f"**{c['pct_cualquiera']} %**"]]),
+                      "", f"Sobre {c['proveedores']:,} proveedores sin historial de las consultas de evaluación.", ""]
+        if "coincidencia_remype" in v:
+            r = v["coincidencia_remype"]
+            texto += ["### El supuesto temporal, medido", "",
+                      "El padrón es un snapshot sin vigencias y se usa as-of. El REMYPE sirve de control porque "
+                      "sí trae fecha de acreditación: si el departamento de domicilio no se moviera, las dos "
+                      "fuentes coincidirían siempre.", "",
+                      f"- Actores en las dos fuentes: **{r['n']:,}**",
+                      f"- Coincide el departamento: **{r['iguales']:,} ({r['pct']} %)**", "",
+                      tabla(["Año de la acreditación REMYPE", "Actores", "Coincide"],
+                            [[a["anio"], f"{a['n']:,}", f"{a['pct_igual']} %"]
+                             for a in r["por_anio_acreditacion"]]),
+                      "",
+                      "La coincidencia no se degrada con la antigüedad, así que el 9.5 % de discrepancia no es "
+                      "gente que se mudó: es una diferencia de base entre dos registros. Un departamento "
+                      "desactualizado solo puede apagar `f_depto_declarado`, o sea agregar ruido, y el ruido "
+                      "baja el NDCG@10 de M4 en vez de subirlo: **el sesgo va contra M4, no a su favor**.", ""]
+
+    if f:
+        conf, expl = f["confirmacion"], f["exploratorio"]
+        c5 = conf["decision"]["corte"]
+        texto += ["### M4 con la región declarada", "",
+                  "Mismo criterio del ADR-011, sin cambiarle una palabra. Lo que cambió es la cobertura del dato.", "",
+                  tabla(["Corte", "Consultas", "M4", "M2", "Diferencia [IC 95 %]", "Relativa"],
+                        [[f"{c5} (confirmación)", r["n_consultas"], f"{r['a']:.4f}", f"{r['b']:.4f}",
+                          f"{r['media']:+.4f} [{r['ic95'][0]:+.4f}, {r['ic95'][1]:+.4f}]",
+                          f"{r['relativa']:+.1%}"]
+                         for r in [conf["sin_historial"]]] +
+                        [[ "C1–C4 (exploratorio)", r["n_consultas"], f"{r['a']:.4f}", f"{r['b']:.4f}",
+                           f"{r['media']:+.4f} [{r['ic95'][0]:+.4f}, {r['ic95'][1]:+.4f}]",
+                           f"{r['relativa']:+.1%}"]
+                         for r in [expl["sin_historial"]]]),
+                  "",
+                  f"El enrutador no rompe nada: en todas las consultas de {c5} la diferencia global es "
+                  f"{conf['todas_las_consultas']['media']:+.4f} "
+                  f"[{conf['todas_las_consultas']['ic95'][0]:+.4f}, {conf['todas_las_consultas']['ic95'][1]:+.4f}].", "",
+                  "- Gana en las consultas sin historial con el intervalo por encima de 0: "
+                  f"**{'cumple' if conf['decision']['gana_en_sin_historial'] else 'no cumple'}**.",
+                  "- No baja el NDCG@10 global: "
+                  f"**{'cumple' if conf['decision']['no_baja_el_global'] else 'no cumple'}**.",
+                  f"- Decisión: **{'se adopta M4' if conf['decision']['adopta_M4'] else 'no se adopta M4'}**.", ""]
+        if "sin_historial_multiplicidad" in conf:
+            mu = conf["sin_historial_multiplicidad"]
+            niveles = [(k, mu[k]) for k in mu if k.startswith("ic")]
+            texto += [f"#### Corrección por la segunda mirada a {c5}", "",
+                      f"{c5} ya se usó una vez en la Fase 3b, para un resultado negativo. Mirarlo de nuevo infla "
+                      "la probabilidad de un falso positivo, así que se reporta el intervalo corregido "
+                      f"(Bonferroni, bootstrap por proveedor con B = {mu['B']:,}).", "",
+                      tabla(["Nivel", "Diferencia de NDCG@10", "Excluye 0"],
+                            [[{"ic95": "95.0 % (el del ADR-011)", "ic97.5": "97.5 % (2 miradas)",
+                               "ic99": "99.0 % (conservador)"}.get(k, k),
+                              f"[{lo:+.4f}, {hi:+.4f}]", "sí" if lo > 0 else "**no**"]
+                             for k, (lo, hi) in niveles]),
+                      "", "La adopción se sostiene a los tres niveles, así que la multiplicidad no cambia la "
+                      "conclusión.", ""]
+        if f.get("ablacion_columnas"):
+            texto += ["#### Ablación de las columnas de M4", "",
+                      f"Pérdida de NDCG@10 en las consultas sin historial de {c5} al quitar cada columna. "
+                      "Son las dos que pre-registró el ADR-011: hubo una tercera, `f_pop_depto_item`, que se "
+                      "midió (−0.0039 [−0.0196, +0.0132]) y se sacó por no aportar nada (ADR-014).", "",
+                      tabla(["Columna", "Pérdida al quitarla [IC 95 %]", "Relativa"],
+                            [[f"`{c}`", f"{r['media']:+.4f} [{r['ic95'][0]:+.4f}, {r['ic95'][1]:+.4f}]",
+                              f"{r['relativa']:+.1%}" if r["relativa"] is not None else ""]
+                             for c, r in f["ablacion_columnas"].items()]), ""]
+
+    texto += ["## 2. M5: embeddings densos frente a TF-IDF (ADR-015)", ""]
+    if not m5:
+        texto += ["Pendiente: correr `make embeddings`, `make features` y `make m5`.", ""]
+    else:
+        e = m5["emb"]
+        texto += [f"Modelo `{e['modelo']}` en el commit `{e['commit'][:8]}`, congelado, {e['dimensiones']} "
+                  f"dimensiones, cargado de la caché local sin red. {e['textos_distintos']:,} textos distintos "
+                  f"de {e['items']:,} ítems. Centrado con los ítems visibles antes del "
+                  f"{e['centrado_con_items_antes_de']}, igual que el TF-IDF.", "",
+                  "Dos variantes, con **los hiperparámetros de M2** (no se corre grilla nueva, porque ajustarla "
+                  "para M5 y no para M2 sesgaría la comparación):", "",
+                  tabla(["Variante", "Columnas de texto", "Qué pregunta responde"],
+                        [["M5a", "`x_texto_cos` + `x_emb_cos`", "¿el embedding aporta algo que el TF-IDF no tiene?"],
+                         ["M5b", "solo `x_emb_cos`", "¿cuál representación es mejor, a solas?"]]), "",
+                  por_corte(m5["modelos"]), ""]
+        for n, cr in m5["criterio"].items():
+            d = cr["decision"]
+            frio = cr["segmentos"].get("con_historial=False", {})
+            texto += [f"### Criterio del ADR-007 aplicado a {n}", "",
+                      comparacion(cr["comparacion"], n, "M2"), "",
+                      f"- Cortes con mejora de 5 % o más: {', '.join(d['cortes_con_5pct_o_mas']) or 'ninguno'} → "
+                      f"**{'cumple' if d['condicion_cortes'] else 'no cumple'}**.",
+                      f"- Intervalo en C1–C4: [{d['ic95_prueba'][0]:+.4f}, {d['ic95_prueba'][1]:+.4f}] → "
+                      f"**{'cumple' if d['condicion_ic'] else 'no cumple'}**."]
+            if frio.get("relativa") is not None:
+                # el relativo sobre una base de 0.012 infla: se pone al lado el absoluto
+                texto += [f"- Proveedores sin historial: {frio['a']:.4f} contra {frio['b']:.4f}, o sea "
+                          f"{frio['a'] - frio['b']:+.5f} de NDCG@10 ({frio['relativa']:+.1%} relativo, "
+                          f"n = {frio['consultas']:,}) → "
+                          f"**{'cumple' if d['condicion_sin_historial'] else 'no cumple'}**."]
+            texto += [f"- Decisión: **{'se adopta ' + n if d['adopta'] else 'no se adopta ' + n}**.", ""]
+        if m5.get("reparto_texto_pct"):
+            texto += ["### Cómo se reparte la ganancia dentro de M5a", "",
+                      "Si el embedding le comiera la ganancia al TF-IDF sin mover el NDCG@10, las dos columnas "
+                      "medirían lo mismo. No es lo que pasa: `x_emb_cos` se lleva su parte y `x_texto_cos` "
+                      "sigue siendo la primera, así que son complementarias.", "",
+                      tabla(["Corte", "`x_texto_cos`", "`x_emb_cos`"],
+                            [[c, f"{r['x_texto_cos']} %", f"{r['x_emb_cos']} %"]
+                             for c, r in m5["reparto_texto_pct"].items()]), ""]
+        texto += ["### Concentración del top-10", "", concentracion(m5["concentracion"]), "",
+                  f"Costo del embebido: {e['segundos'] / 60:.0f} minutos en CPU, de una sola vez.", ""]
+    escribir("fase6", texto)
+
+
+def fase7():
+    # ADR-016 (M6, BM25) y ADR-017 (M7, reordenamiento MMR)
+    m6 = leer("m6")
+    m7 = leer("m7")
+    m5 = leer("m5")
+    m2 = leer("m2")
+    texto = ["# Fase 7: BM25 y reordenamiento por diversidad", "",
+             "Generado con `make reporte`. Decisiones y criterios: ADR-016 y ADR-017.", ""]
+
+    texto += ["## 1. M6: BM25 frente al coseno TF-IDF (ADR-016)", ""]
+    if not m6:
+        texto += ["Pendiente: correr `make texto`, `make features` y `make m6`.", ""]
+    else:
+        b = m6["bm25"]
+        texto += [f"BM25 con `k1 = {b['bm25_k1']}` y `b = {b['bm25_b']}` (los valores por defecto del método, no "
+                  f"ajustados), longitud media de documento {b['bm25_avgdl']} términos. Mismo vocabulario y misma "
+                  "disciplina as-of que el TF-IDF; no agrega ninguna dependencia ni cómputo pesado.", "",
+                  tabla(["Variante", "Columnas de texto", "Qué pregunta responde"],
+                        [["M6a", "`x_texto_cos` + `x_bm25`", "¿BM25 aporta algo que el coseno TF-IDF no tiene?"],
+                         ["M6b", "solo `x_bm25`", "de los dos métodos léxicos, ¿cuál ordena mejor a solas?"]]), "",
+                  por_corte(m6["modelos"]), ""]
+        for n, cr in m6["criterio"].items():
+            d = cr["decision"]
+            frio = cr["segmentos"].get("con_historial=False", {})
+            texto += [f"### Criterio del ADR-007 aplicado a {n}", "",
+                      comparacion(cr["comparacion"], n, "M2"), "",
+                      f"- Cortes con mejora de 5 % o más: {', '.join(d['cortes_con_5pct_o_mas']) or 'ninguno'} → "
+                      f"**{'cumple' if d['condicion_cortes'] else 'no cumple'}**.",
+                      f"- Intervalo en C1–C4: [{d['ic95_prueba'][0]:+.4f}, {d['ic95_prueba'][1]:+.4f}] → "
+                      f"**{'cumple' if d['condicion_ic'] else 'no cumple'}**."]
+            if frio.get("relativa") is not None:
+                texto += [f"- Proveedores sin historial: {frio['a']:.4f} contra {frio['b']:.4f}, o sea "
+                          f"{frio['a'] - frio['b']:+.5f} de NDCG@10 ({frio['relativa']:+.1%} relativo, "
+                          f"n = {frio['consultas']:,}) → "
+                          f"**{'cumple' if d['condicion_sin_historial'] else 'no cumple'}**."]
+            texto += [f"- Decisión: **{'se adopta ' + n if d['adopta'] else 'no se adopta ' + n}**.", ""]
+
+        # tabla de tres vias: cada representacion de texto como señal unica, frente a M2
+        if m5 and m2:
+            def una(res, modelo):
+                r = res["modelos"][modelo]["prueba"]["ndcg@10"]
+                return r["media"]
+            base = m2["modelos"]["M2"]["prueba"]["ndcg@10"]["media"] if "modelos" in m2 else una(m6, "M6a")
+            filas = [["Coseno TF-IDF (M2)", f"{base:.4f}", "—", "la que usa el modelo adoptado"],
+                     ["BM25 (M6b)", f"{una(m6, 'M6b'):.4f}", f"{una(m6,'M6b') - base:+.4f}", "mejor ponderación léxica"],
+                     ["Embedding denso (M5b)", f"{una(m5, 'M5b'):.4f}", f"{una(m5,'M5b') - base:+.4f}",
+                      "similitud semántica"]]
+            texto += ["### Las tres representaciones de texto, a solas", "",
+                      "Cada fila reemplaza la única feature de texto de M2 por otra representación y se mide el "
+                      "NDCG@10 en C1–C4. Es el cierre del estudio de representación que abrió el ADR-015.", "",
+                      tabla(["Representación", "NDCG@10 (C1–C4)", "Diferencia vs M2", "Qué es"], filas), ""]
+
+        if m6.get("correlacion_texto"):
+            c = m6["correlacion_texto"]
+            texto += ["### Correlación entre las tres representaciones", "",
+                      f"Pearson sobre {c['pares']:,} pares de C1–C4: TF-IDF~BM25 **{c['tfidf_bm25']}**, "
+                      f"TF-IDF~embedding {c['tfidf_emb']}, BM25~embedding {c['bm25_emb']}. "
+                      "BM25 y el coseno TF-IDF miden casi lo mismo (son los dos léxicos); el embedding mide algo "
+                      "distinto de los dos.", ""]
+        if m6.get("reparto_texto_pct"):
+            texto += ["### Cómo se reparte la ganancia dentro de M6a", "",
+                      tabla(["Corte", "`x_texto_cos`", "`x_bm25`"],
+                            [[c, f"{r['x_texto_cos']} %", f"{r['x_bm25']} %"]
+                             for c, r in m6["reparto_texto_pct"].items()]), ""]
+
+    texto += ["## 2. M7: reordenamiento por diversidad con MMR (ADR-017)", ""]
+    if not m7:
+        texto += ["Pendiente: correr `make m7`.", ""]
+    else:
+        texto += ["MMR reordena el top-50 de M2 maximizando `λ·relevancia − (1−λ)·similitud con lo ya elegido`. "
+                  "Con λ = 1 no reordena nada (es M2); al bajar λ entra diversidad a costa de NDCG@10. No se le "
+                  "aplica el criterio de +5 %: por construcción MMR solo puede bajar el NDCG, así que se mide el "
+                  "canje.", "",
+                  tabla(["λ", "NDCG@10", "Relativa vs M2", "diversidad@10", "cobertura@10", "gini_items@10",
+                         "novedad@10", "Caída < 5 %"],
+                        [[c["lambda"], f"{c['ndcg@10']:.4f}",
+                          f"{c['relativa_prueba']:+.1%}" if c["relativa_prueba"] is not None else "—",
+                          f"{c['diversidad@10']}", f"{c['cobertura@10']}", f"{c['gini_items@10']}",
+                          f"{c['novedad@10']}", "sí" if c["dentro_de_5pct"] else "**no**"]
+                         for c in m7["canje"].values()]), ""]
+        mejor = m7.get("mejor_dentro_de_5pct")
+        if mejor:
+            cm = m7["canje"][mejor]
+            texto += [f"El λ más agresivo que mantiene la caída de NDCG@10 por debajo del 5 % en los cuatro "
+                      f"cortes es **λ = {cm['lambda']}**: sube la diversidad@10 de "
+                      f"{m7['canje']['MMR_1.0']['diversidad@10']} a {cm['diversidad@10']} cediendo "
+                      f"{cm['relativa_prueba']:+.1%} de NDCG@10. Queda como capa opcional de reordenamiento; el "
+                      "modelo servido por defecto sigue siendo M2 (o M4 en frío).", ""]
+        else:
+            texto += ["Ningún λ mantiene la caída de NDCG@10 por debajo del 5 % en los cuatro cortes: en este "
+                      "dominio la diversidad que se gana no compensa la relevancia que se cede, y se queda M2 "
+                      "puro.", ""]
+    escribir("fase7", texto)
+
+
 def escribir(fase, lineas):
     carpeta = os.path.join(RAIZ, "docs", fase)
     os.makedirs(carpeta, exist_ok=True)
@@ -364,3 +590,5 @@ if __name__ == "__main__":
     fase2()
     fase3()
     fase3b()
+    fase6()
+    fase7()

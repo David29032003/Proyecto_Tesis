@@ -6,6 +6,7 @@ data/silver/
 data/cache/
 data/gold/
 data/experimentos/
+data/servicio/
 
 # dbt
 dbt/target/
