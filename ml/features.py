@@ -101,26 +101,37 @@ class Contexto:
             self.E = E
             self.huella["emb_sha256"] = json.load(open(f"{emb}/meta.json"))["sha256"]
 
-    def lunes(self, t, rol):
-        p = {"t": t, "rol": rol, "regla": self.regla}
+    def lunes(self, t, rol, corte=None):
+        # entrenamiento (dictamen E3 punto 1): la muestra, los candidatos y la etiqueta se toman AS-OF el limite del
+        # corte c. las features siguen siendo as-of el lunes t (lo que se sabia al decidir); lo as-of c es solo que
+        # candidatos entren (cerrados antes de c) y la etiqueta (oferta conocida antes de c, si no, compite como
+        # negativo). evaluacion/confirmacion/diario no cambian: poblacion y etiqueta son la verdad observada.
+        entren = rol == "entrenamiento"
+        c = protocolo.inicio_de(corte) if entren else None
+        p = {"t": t, "rol": rol, "regla": self.regla, "corte": corte, "cdate": c}
         con = self.con
-        ejecutar(con, """create or replace temp table q as
+        filtro_corte = "and corte = $corte" if entren else ""
+        ejecutar(con, f"""create or replace temp table q as
                        select actor_id, (row_number() over (order by orden_muestra) - 1)::integer as qi
-                       from consultas where lunes = $t and rol = $rol""", p)
+                       from consultas where lunes = $t and rol = $rol {filtro_corte}""", p)
         if ejecutar(con, "select count(*) from q").fetchone()[0] == 0:
             return None
-        ejecutar(con, """create or replace temp table cand as
+        # candidatos: todos los del lunes; en entrenamiento solo los cerrados antes de c (su resultado ya se sabia)
+        filtro_cerrado = "and it.abierto_hasta + 1 <= $cdate::date" if entren else ""
+        ejecutar(con, f"""create or replace temp table cand as
                        select it.*, (row_number() over (order by c.item_key) - 1)::integer as ci
-                       from candidatos c join it using (item_key) where c.lunes = $t""", p)
-        # etiquetas (resultado): oferta con su propio RUC y si gano. solo para evaluar/entrenar
-        ejecutar(con, """create or replace temp table lab as
+                       from candidatos c join it using (item_key) where c.lunes = $t {filtro_cerrado}""", p)
+        # etiquetas (resultado): oferta con su propio RUC y si gano. solo para evaluar/entrenar. en entrenamiento se
+        # cuentan solo las conocidas hasta c: una oferta posterior no es positivo as-of c y compite como negativo
+        filtro_conocida = "and conocida_desde <= $cdate::date" if entren else ""
+        ejecutar(con, f"""create or replace temp table lab as
                        select actor_id, item_key, max((nivel = 'postulo')::integer)::tinyint as label,
                            max((nivel = 'gano')::integer)::tinyint as gano,
                            min(conocida_desde) filter (where nivel = 'postulo') as oferta_conocida_desde
                        from interacciones
-                       where attribution_rule = 'v1' and nivel in ('postulo', 'gano')
+                       where attribution_rule = 'v1' and nivel in ('postulo', 'gano') {filtro_conocida}
                          and actor_id in (select actor_id from q) and item_key in (select item_key from cand)
-                       group by 1, 2""")
+                       group by 1, 2""", p)
         # pares: el conjunto de candidatos de cada consulta es el de candidatos_de(actor, t): todos los del lunes
         # salvo que una regla dura de proveedor no se cumpla (rules/v1.yaml)
         elegible = """not exists (select 1 from elegibilidad e where e.actor_id = q.actor_id and e.lunes = $t
@@ -321,20 +332,25 @@ def main(regla="v1", solo=None, datos=RAIZ):
     previo = json.load(open(meta_ruta, encoding="utf-8")) if os.path.exists(meta_ruta) else None
     rehacer = previo != meta
     os.makedirs(base, exist_ok=True)
-    lunes = ctx.con.execute("select distinct lunes, rol from consultas order by lunes, rol").fetchall()
+    # entrenamiento es por corte: una carpeta entrenamiento/corte=<c>/ por corte (dictamen E3 punto 1)
+    lunes = ctx.con.execute("select distinct lunes, rol, corte from consultas order by rol, corte, lunes").fetchall()
     if solo:
         lunes = [x for x in lunes if x[0] in solo]
     filas = 0
-    for k, (t, rol) in enumerate(lunes):
-        ruta = os.path.join(base, rol, f"lunes={t}.parquet")
+    for k, (t, rol, corte) in enumerate(lunes):
+        if rol == "entrenamiento":
+            ruta = os.path.join(base, "entrenamiento", f"corte={corte}", f"lunes={t}.parquet")
+        else:
+            ruta = os.path.join(base, rol, f"lunes={t}.parquet")
         if os.path.exists(ruta) and not rehacer:
             continue
         os.makedirs(os.path.dirname(ruta), exist_ok=True)
         t1 = time.time()
-        tabla = ctx.lunes(t, rol)
+        tabla = ctx.lunes(t, rol, corte)
         pq.write_table(tabla, ruta, compression="zstd")
         filas += tabla.num_rows
-        print(f"{k + 1}/{len(lunes)} {t} {rol}: {tabla.num_rows:,} pares en {time.time() - t1:.1f} s", flush=True)
+        etq = f"{rol}/{corte}" if rol == "entrenamiento" else rol
+        print(f"{k + 1}/{len(lunes)} {t} {etq}: {tabla.num_rows:,} pares en {time.time() - t1:.1f} s", flush=True)
     if not solo:
         with open(meta_ruta, "w", encoding="utf-8") as f:
             json.dump(meta, f, ensure_ascii=False, indent=2)

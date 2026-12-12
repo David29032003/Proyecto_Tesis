@@ -23,6 +23,13 @@ def matriz(df, valores):
     nq, nc = int(df["qi"].max()) + 1, int(df["ci"].max()) + 1
     if len(df) != nq * nc:
         raise ValueError(f"el lunes no tiene todas las consultas contra todos los candidatos ({len(df)} != {nq}x{nc})")
+    # el contrato es la rejilla completa ordenada por (qi, ci): cada consulta contra todos los candidatos, cada
+    # celda una sola vez. el conteo no basta (dictamen E3 punto 7): filas duplicadas o permutadas pueden conservar
+    # el tamanio y asignar un puntaje al candidato equivocado. se verifica la identidad de las celdas, no solo nq*nc
+    qm = np.asarray(df["qi"]).reshape(nq, nc)
+    cm = np.asarray(df["ci"]).reshape(nq, nc)
+    if not ((cm == np.arange(nc)).all() and (qm == qm[:, :1]).all()):
+        raise ValueError("las filas no forman la rejilla (qi, ci) completa y ordenada: hay duplicados o estan permutadas")
     return np.asarray(valores).reshape(nq, nc)
 
 

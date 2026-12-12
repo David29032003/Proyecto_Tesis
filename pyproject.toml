@@ -35,6 +35,16 @@ dependencies = [
 [project.optional-dependencies]
 notebooks = ["matplotlib==3.10.7", "nbformat==5.11.1"]
 
+# El repo se corre en su sitio (los scripts de ml/ y pipelines/ se importan por sys.path, no son paquetes
+# instalables). Sin esto, setuptools intenta autodescubrir paquetes y falla por los varios directorios de la raiz
+# (dictamen E3 punto 7). Se instala solo el paquete del servicio; `pip install -e .` deja de fallar.
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["servicio*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["lento: reconstruye toda la capa plata en una carpeta temporal (varios minutos)"]

@@ -114,7 +114,9 @@ class Recomendador:
         else:
             df["puntaje"] = puntaje_m2(modelo, df, FEATURES)
             modelo_usado = "M2"
-        df = df.sort_values("puntaje", ascending=False).head(n).reset_index(drop=True)
+        # orden estable: el df viene en orden de item_key (como los candidatos de la evaluacion), asi que un sort
+        # estable desempata igual que ev.matriz/argsort (dictamen E3 punto 7): servir y evaluar dan el mismo orden
+        df = df.sort_values("puntaje", ascending=False, kind="stable").head(n).reset_index(drop=True)
         detalle = self._detalle_items(df["item_key"].tolist())
         reco = []
         for pos, fila in df.iterrows():

@@ -1,0 +1,23 @@
+{
+ "fecha_consulta": "2026-12-09T10:44:15-05:00",
+ "lunes_decidido": "2026-05-25",
+ "corte": "C4",
+ "actor_id_protegido": "sha256:d3aca6460b0935fa",
+ "modelo_servido": "M2",
+ "huella_modelo_m2": "4b4cd29f2a24fb60",
+ "n_candidatos": 2502,
+ "top5_item_keys": [
+  "1216416-1",
+  "1218739-1",
+  "1222077-1",
+  "1215544-1",
+  "1206245-1"
+ ],
+ "top5_puntajes": [
+  4.432,
+  2.1734,
+  1.8575,
+  1.5779,
+  1.4036
+ ]
+}

@@ -66,7 +66,8 @@ def datos_entrenamiento(corte, carpeta, columnas=FEATURES, llaves=()):
     lunes = protocolo.lunes_de_entrenamiento(corte)
     partes = []
     for t in lunes:
-        ruta = os.path.join(carpeta, "entrenamiento", f"lunes={t}.parquet")
+        # entrenamiento por corte (dictamen E3 punto 1): la muestra ya se eligio as-of c
+        ruta = os.path.join(carpeta, "entrenamiento", f"corte={corte}", f"lunes={t}.parquet")
         d = pq.read_table(ruta, columns=["lunes", "qi", "label", "oferta_conocida_desde", "abierto_hasta"]
                           + list(llaves) + list(columnas)).to_pandas(date_as_object=False)
         partes.append(d)

@@ -1,6 +1,6 @@
 # Fase 3b: prueba de fuga, decisión diaria y arranque en frío
 
-Generado con `make reporte` (commit `6964042`, oro `20261028T135226`). Pre-registro: ADR-011.
+Generado con `make reporte` (commit `7aa8768`, oro `20261204T212329`). Pre-registro: ADR-011.
 
 ## Estudio 1: prueba de permutación sobre M2
 
@@ -10,17 +10,17 @@ Se baraja qué candidato lleva el 1 dentro de cada consulta de entrenamiento y s
 
 | Corte | M2 barajado | aleatorio | Diferencia [IC 95 %] | Relativa | Consultas |
 |---|---|---|---|---|---|
-| V | 0.0017 | 0.0023 | -0.0006 [-0.0017, +0.0004] | -25.4% | 6500 |
-| C1 | 0.0040 | 0.0037 | +0.0003 [-0.0014, +0.0019] | +8.0% | 6500 |
-| C2 | 0.0027 | 0.0028 | -0.0001 [-0.0014, +0.0012] | -2.4% | 6500 |
-| C3 | 0.0062 | 0.0034 | +0.0027 [+0.0010, +0.0045] | +79.0% | 6500 |
-| C4 | 0.0032 | 0.0020 | +0.0011 [+0.0000, +0.0024] | +56.5% | 6500 |
-| C1–C4 | 0.0040 | 0.0030 | +0.0010 [+0.0002, +0.0018] | +34.2% | 26000 |
+| V | 0.0036 | 0.0023 | +0.0013 [-0.0001, +0.0028] | +55.7% | 6500 |
+| C1 | 0.0101 | 0.0037 | +0.0064 [+0.0042, +0.0086] | +170.8% | 6500 |
+| C2 | 0.0030 | 0.0028 | +0.0002 [-0.0010, +0.0015] | +8.5% | 6500 |
+| C3 | 0.0041 | 0.0034 | +0.0007 [-0.0008, +0.0023] | +19.3% | 6500 |
+| C4 | 0.0057 | 0.0020 | +0.0036 [+0.0022, +0.0051] | +181.0% | 6500 |
+| C1–C4 | 0.0057 | 0.0030 | +0.0027 [+0.0018, +0.0035] | +91.4% | 26000 |
 
-- M2 de verdad saca 0.4976 en C1–C4, así que con las etiquetas barajadas se queda en el 0.8% de su valor.
-- Cortes de prueba donde el barajado gana al azar con el intervalo por encima de 0: C3, C4 → criterio del ADR-011: **no cumple**.
-- Contra M0, que solo mira popularidad: 0.0003 [-0.0006, 0.0012]. Es la comparación que dice con qué se queda el modelo cuando le sacan las etiquetas; no estaba en el pre-registro.
-- Árboles que usó cada corte con etiquetas barajadas: V 1, C1 12, C2 13, C3 24, C4 16.
+- M2 de verdad saca 0.4973 en C1–C4, así que con las etiquetas barajadas se queda en el 1.1% de su valor.
+- Cortes de prueba donde el barajado gana al azar con el intervalo por encima de 0: C1, C4 → criterio del ADR-011: **no cumple**.
+- Contra M0, que solo mira popularidad: 0.0020 [0.0010, 0.0029]. Es la comparación que dice con qué se queda el modelo cuando le sacan las etiquetas; no estaba en el pre-registro.
+- Árboles que usó cada corte con etiquetas barajadas: V 7, C1 58, C2 4, C3 18, C4 22.
 
 ### 1.2 Una feature sola
 
@@ -49,15 +49,15 @@ Se baraja cada familia entre las filas del lunes y se vuelve a puntuar con el M2
 
 | Familia | Pérdida al permutar | Pérdida en la ablación |
 |---|---|---|
-| texto | +0.3402 | +0.0624 |
-| geografia | +0.1123 | +0.0421 |
-| entidad | +0.0619 | +0.0361 |
-| monto | +0.0257 | +0.0091 |
-| rubro | +0.0240 | +0.0136 |
-| item | +0.0234 | +0.0091 |
-| actividad | +0.0220 | +0.0079 |
-| popularidad | +0.0134 | +0.0015 |
-| mype | +0.0004 | +0.0025 |
+| texto | +0.3439 | +0.0596 |
+| geografia | +0.1145 | +0.0404 |
+| entidad | +0.0612 | +0.0341 |
+| monto | +0.0261 | +0.0071 |
+| rubro | +0.0242 | +0.0098 |
+| item | +0.0234 | +0.0073 |
+| actividad | +0.0222 | +0.0049 |
+| popularidad | +0.0130 | +0.0025 |
+| mype | +0.0005 | +0.0030 |
 
 - Correlación de orden (Spearman) entre las dos columnas: **0.93**.
 
@@ -79,7 +79,7 @@ Sobre 36 464 ofertas a ítems abiertos en la ventana del piloto.
 | Modelo | Fechas lunes | Otras fechas |
 |---|---|---|
 | M1 | 0.3979 [0.3870, 0.4099] | 0.3986 [0.3895, 0.4085] |
-| M2 | 0.4723 [0.4607, 0.4842] | 0.4774 [0.4674, 0.4877] |
+| M2 | 0.4729 [0.4608, 0.4849] | 0.4775 [0.4672, 0.4876] |
 
 ### 2.3 Consultas con un positivo de ventana corta
 
@@ -88,7 +88,7 @@ Son las consultas en que el proveedor ofertó a un ítem que nunca está abierto
 | Modelo | Consultas | Con positivo de ventana corta | Resto |
 |---|---|---|---|
 | M1 | 471 | 0.4303 [0.3912, 0.4702] | 0.3976 [0.3887, 0.4069] |
-| M2 | 471 | 0.5304 [0.4919, 0.5681] | 0.4744 [0.4647, 0.4840] |
+| M2 | 471 | 0.5320 [0.4954, 0.5700] | 0.4746 [0.4653, 0.4841] |
 
 ## Estudio 3: M4, arranque en frío
 
@@ -96,16 +96,16 @@ Grilla en V, medida solo en las consultas sin historial:
 
 | Entrena con | Parámetros | NDCG@10 en V sin historial | Consultas | Árboles |
 |---|---|---|---|---|
-| todas | `{'num_leaves': 15, 'min_data_in_leaf': 50}` | 0.0623 | 18565 | 298 |
-| todas | `{'num_leaves': 15, 'min_data_in_leaf': 200}` | 0.0576 | 18565 | 121 |
-| todas | `{'num_leaves': 31, 'min_data_in_leaf': 50}` | 0.0667 | 18565 | 110 |
-| todas | `{'num_leaves': 31, 'min_data_in_leaf': 200}` | 0.0563 | 18565 | 60 |
-| solo_frio | `{'num_leaves': 15, 'min_data_in_leaf': 50}` | 0.0687 | 1676 | 57 |
-| solo_frio | `{'num_leaves': 15, 'min_data_in_leaf': 200}` | 0.0672 | 1676 | 58 |
-| solo_frio | `{'num_leaves': 31, 'min_data_in_leaf': 50}` | 0.0627 | 1676 | 30 |
-| solo_frio | `{'num_leaves': 31, 'min_data_in_leaf': 200}` | 0.0722 | 1676 | 53 |
+| todas | `{'num_leaves': 15, 'min_data_in_leaf': 50}` | 0.0624 | 18600 | 159 |
+| todas | `{'num_leaves': 15, 'min_data_in_leaf': 200}` | 0.0623 | 18600 | 263 |
+| todas | `{'num_leaves': 31, 'min_data_in_leaf': 50}` | 0.0552 | 18600 | 33 |
+| todas | `{'num_leaves': 31, 'min_data_in_leaf': 200}` | 0.0479 | 18600 | 72 |
+| solo_frio | `{'num_leaves': 15, 'min_data_in_leaf': 50}` | 0.0617 | 1678 | 101 |
+| solo_frio | `{'num_leaves': 15, 'min_data_in_leaf': 200}` | 0.0699 | 1678 | 34 |
+| solo_frio | `{'num_leaves': 31, 'min_data_in_leaf': 50}` | 0.0694 | 1678 | 89 |
+| solo_frio | `{'num_leaves': 31, 'min_data_in_leaf': 200}` | 0.0652 | 1678 | 24 |
 
-Elegido: entrena con **solo_frio**, `{'num_leaves': 31, 'min_data_in_leaf': 200}`.
+Elegido: entrena con **solo_frio**, `{'num_leaves': 15, 'min_data_in_leaf': 200}`.
 
 ### Criterio del ADR-011 (se decide en C5)
 
@@ -113,13 +113,13 @@ El enrutador manda las consultas sin historial a M4 y el resto a M2. Las etiquet
 
 | Corte | M4 | M2 | Diferencia [IC 95 %] | Relativa | Consultas |
 |---|---|---|---|---|---|
-| C5 | 0.0889 | 0.0123 | +0.0766 [+0.0541, +0.1023] | +621.5% | 311 |
+| C5 | 0.0979 | 0.0142 | +0.0837 [+0.0560, +0.1146] | +589.1% | 311 |
 
 Y sobre todas las consultas del corte, para ver que el enrutador no rompa nada:
 
 | Corte | enrutador | M2 | Diferencia [IC 95 %] | Relativa | Consultas |
 |---|---|---|---|---|---|
-| C5 | 0.5384 | 0.5331 | +0.0053 [+0.0037, +0.0070] | +1.0% | 4500 |
+| C5 | 0.5377 | 0.5319 | +0.0058 [+0.0038, +0.0079] | +1.1% | 4500 |
 
 - Gana en las consultas sin historial con el intervalo por encima de 0: **cumple**.
 - No baja el NDCG@10 global: **cumple**.
@@ -131,11 +131,11 @@ No deciden nada: la feature `f_depto_remype` se diseñó mirando una estadístic
 
 | Corte | M4 | M2 | Diferencia [IC 95 %] | Relativa | Consultas |
 |---|---|---|---|---|---|
-| C1–C4 | 0.0678 | 0.0122 | +0.0556 [+0.0469, +0.0643] | +456.1% | 1851 |
+| C1–C4 | 0.0644 | 0.0120 | +0.0524 [+0.0440, +0.0608] | +435.3% | 1851 |
 
 | Corte | enrutador | M2 | Diferencia [IC 95 %] | Relativa | Consultas |
 |---|---|---|---|---|---|
-| C1–C4 | 0.5016 | 0.4976 | +0.0040 [+0.0033, +0.0046] | +0.8% | 26000 |
+| C1–C4 | 0.5010 | 0.4973 | +0.0037 [+0.0031, +0.0044] | +0.7% | 26000 |
 
 ### Partido por acreditación REMYPE (análisis posterior)
 
@@ -143,7 +143,7 @@ No estaba en el ADR-011: se mira después de ver que el criterio no se cumplió.
 
 | Corte | Con REMYPE | Consultas | M4 | M2 | Diferencia [IC 95 %] |
 |---|---|---|---|---|---|
-| C5 | no | 289 | 0.0886 | 0.0126 | +0.0760 [+0.0482, +0.1059] |
-| C5 | sí | 22 | 0.0616 | 0.0084 | +0.0533 [+0.0000, +0.1573] |
-| C1–C4 | no | 1701 | 0.0612 | 0.0127 | +0.0485 [+0.0397, +0.0578] |
-| C1–C4 | sí | 150 | 0.1141 | 0.0068 | +0.1073 [+0.0679, +0.1489] |
+| C5 | no | 289 | 0.0995 | 0.0140 | +0.0855 [+0.0570, +0.1181] |
+| C5 | sí | 22 | 0.0768 | 0.0172 | +0.0596 [+0.0000, +0.1296] |
+| C1–C4 | no | 1701 | 0.0624 | 0.0121 | +0.0504 [+0.0411, +0.0602] |
+| C1–C4 | sí | 150 | 0.0864 | 0.0116 | +0.0748 [+0.0425, +0.1138] |

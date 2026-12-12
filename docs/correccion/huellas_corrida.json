@@ -1,0 +1,20 @@
+{
+ "run_id_oro": "20261204T212329",
+ "modelos_m2": {
+  "V": "7e14d475677fcd26",
+  "C1": "5ea7ccea004d0a6b",
+  "C2": "91145e16a5f5d9c0",
+  "C3": "67d4b39916f4cc35",
+  "C4": "4b4cd29f2a24fb60"
+ },
+ "modelo_m4_C5": "6f23cbc273e5c983",
+ "features_codigo_sha256": "4ed9065aacf3f91368d68cd4884ee70e36fca91ab6db7d88ec130bf9e7e86724",
+ "texto_sha256": {
+  "items_tfidf.npz": "08aea2dfe3757d310f89df56d86f235dfaaa640bd1679274b04fae8bec12bac7",
+  "items_counts.npz": "95196b18f61a186c01ece4240b68b56b5080e1446f38d0200cc363d85a54471e",
+  "items_bm25.npz": "c27100cee7111ebdccff61d32dadec9fa25d2d8eb7c485b1df1ec8891f77867c",
+  "items_svd.npy": "8e2a3cf6c1ef34aa8e47dff3edd5ef23a145183dd025749a539cbe46e29b4705",
+  "items_indice.parquet": "3ef4ed055202f00859f4604d841ba460fcc129dc9f503342a11097c145a8af15"
+ },
+ "resumen_m2_ndcg_prueba": 0.4973222490830818
+}

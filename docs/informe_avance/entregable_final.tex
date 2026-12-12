@@ -1,0 +1,1617 @@
+\documentclass[12pt,a4paper]{article}
+
+% ── Paquetes ──
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{geometry}
+\usepackage{setspace}
+\usepackage{parskip}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{xurl}
+\usepackage{caption}
+\usepackage{csquotes}
+
+\geometry{left=3cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
+\doublespacing
+\setlength{\parskip}{6pt}
+
+% ── Datos de la portada ──
+\newcommand{\titulo}{Sistema de recomendación de contrataciones públicas para micro y pequeñas empresas del Perú}
+\newcommand{\alumno}{David Reeves Goñi}
+\newcommand{\orcidalumno}{0000-0000-0000-0000}
+\newcommand{\codigouniversitario}{00000000}
+\newcommand{\asesor}{Nombres y Apellidos del Asesor}
+\newcommand{\orcidasesor}{0000-0000-0000-0000}
+\newcommand{\mencion}{Ciencia de la Computación}
+\newcommand{\anio}{2026}
+
+% ══════════════════════════════════════════════════════════════════
+\begin{document}
+
+% ── Portada (formato UNI, grado de bachiller) ──
+\begin{titlepage}
+\centering
+\vspace*{0.5cm}
+
+{\large\bfseries UNIVERSIDAD NACIONAL DE INGENIERÍA}\\[4pt]
+{Facultad de Ciencias}\\[2pt]
+{Escuela Profesional de Ciencia de la Computación}\\[2cm]
+
+{\large Trabajo de Investigación}\\[1cm]
+
+{\Large\bfseries \titulo}\\[1.5cm]
+
+{Para obtener el grado académico de bachiller en Ciencias con mención en \mencion}\\[1.5cm]
+
+Elaborado por\\[4pt]
+{\bfseries \alumno}\\
+\orcidalumno\\[1cm]
+
+Asesor\\[4pt]
+{\bfseries \asesor}\\
+\orcidasesor\\[1pt]
+
+\vfill
+LIMA -- PERÚ\\
+\anio
+\end{titlepage}
+
+% ── Cómo citar ──
+\thispagestyle{empty}
+\begin{center}\textbf{Citar / How to cite}\end{center}
+
+\noindent\textbf{Estilo IEEE (2020):}\\
+{[}1] D. Reeves Goñi, ``\titulo'' [Trabajo de investigación de pregrado]. Lima (Perú):
+Universidad Nacional de Ingeniería, \anio.\\[6pt]
+\textbf{Estilo APA (7ma ed.):}\\
+Reeves Goñi, D. (\anio). \emph{\titulo} [Trabajo de investigación, Universidad Nacional de Ingeniería].
+Repositorio institucional Cybertesis UNI.
+\newpage
+
+% ── Dedicatoria y agradecimientos ──
+\thispagestyle{empty}
+\vspace*{5cm}
+\begin{flushright}
+\emph{Dedicatoria.}\\[6pt]
+(A completar por el autor.)
+\end{flushright}
+\newpage
+
+\thispagestyle{empty}
+\section*{Agradecimientos}
+(A completar por el autor.)
+\newpage
+
+% ── Resumen ──
+\section*{Resumen}
+\addcontentsline{toc}{section}{Resumen}
+
+Una micro o pequeña empresa (MYPE) que quiere vender al Estado peruano se topa primero con un problema de volumen:
+cada lunes hay unos 2\,500 procedimientos abiertos de bienes y servicios en el sistema CONOSCE, y el proveedor
+típico ha postulado a menos de cinco rubros en toda su historia. Este trabajo diseña, construye y evalúa
+\emph{offline} un sistema de recomendación que ordena esas convocatorias por relevancia para cada proveedor, usando
+solo datos públicos: CONOSCE del OSCE, el Registro Nacional de la MYPE y el padrón reducido del RUC de SUNAT. Tres
+dificultades marcan el problema. Los ítems son efímeros, porque cada convocatoria es nueva y no se repite; la
+retroalimentación es \emph{positive-unlabeled}, porque solo se observa quién ofertó; y la temporalidad es estricta.
+Para respetarlas, el proyecto monta un \emph{lakehouse} local de tres capas (bronze, silver y gold) con reglas
+\emph{as-of} que impiden a cualquier característica mirar el futuro, y fija de antemano un protocolo de evaluación
+temporal con cortes rodantes y un periodo de embargo. Sobre ese protocolo compite una escalera de modelos, cada uno
+con su criterio de adopción escrito antes de ver los resultados. El modelo que se adopta es un LightGBM LambdaRank
+sobre 44 características (M2): alcanza un NDCG@10 de 0.4973 en los cuatro cortes de prueba, un 20\,\% por encima de la
+línea base de contenido con pesos fijos, y mantiene la ventaja en los cuatro. Para los proveedores sin historial se
+entrena un modelo aparte (M4) que aprovecha la región declarada en registros públicos; su ventaja es propia del
+modelo, pues le gana a una regla simple de coincidencia de departamento con el intervalo de confianza por encima de
+cero, aunque se presenta como exploratoria por el supuesto temporal de la fuente. También se evaluaron embeddings
+densos (M5) y BM25 (M6), que no mejoran al coseno TF-IDF dentro del modelo, y una capa de reordenamiento por
+diversidad (MMR). Por último, la selección de la muestra de entrenamiento se corrigió para que tampoco mire el
+futuro; el ajuste mueve los resultados en milésimas y no cambia ninguna decisión.
+
+\vspace{6pt}\noindent\textbf{Palabras clave:} sistemas de recomendación; \emph{learning-to-rank}; contratación
+pública; MYPE; evaluación temporal; arranque en frío; \emph{positive-unlabeled}.
+\newpage
+
+% ── Abstract ──
+\section*{Abstract}
+\addcontentsline{toc}{section}{Abstract}
+
+Micro and small enterprises (MSE) bidding in Peru's public procurement face information overload: each Monday about
+2{,}500 open goods-and-services procedures appear in the CONOSCE system, while a typical supplier has bid in fewer
+than five categories over its whole history. This work designs, builds and evaluates \emph{offline} a recommender
+system that, using only public data (OSCE's CONOSCE, the national MSE registry and SUNAT's reduced taxpayer
+registry), ranks open calls by relevance for each supplier. The problem combines three difficulties: items are
+ephemeral (every call is new and never recurs), feedback is positive-unlabeled (only who bid is observed), and
+temporality is strict. We built a local lakehouse with three layers (bronze--silver--gold), \emph{as-of} rules so no
+feature can look into the future, and a pre-registered temporal evaluation protocol with rolling cuts and an embargo
+period. A ladder of models was tested with adoption criteria written before seeing results. The adopted model, a
+LightGBM LambdaRank over 44 features (M2), reaches an NDCG@10 of 0.4973 on the four test cuts, 20\,\% above the
+fixed-weight content baseline, and the advantage holds across all four cuts. Supplier cold start is handled by a
+dedicated model (M4) using the region declared in public registries; its advantage is specific to the model, since it
+beats a simple department-match rule with the confidence interval above zero, though it is reported as
+exploratory due to the registry's temporal assumption. Dense embeddings (M5) and BM25 (M6) were also tested and do
+not beat the TF-IDF cosine inside the model; a diversity re-ranking layer (MMR) was characterized. The
+training-sample selection was corrected so it cannot look into the future; the correction moves results by
+thousandths and changes no adoption decision.
+
+\vspace{6pt}\noindent\textbf{Keywords:} recommender systems; learning-to-rank; public procurement; MSE; temporal
+evaluation; cold start; positive-unlabeled.
+\newpage
+
+% ── Índices ──
+\tableofcontents
+\newpage
+\listoftables
+\addcontentsline{toc}{section}{Lista de tablas}
+\newpage
+
+% ── Lista de abreviaturas ──
+\section*{Lista de abreviaturas y siglas}
+\addcontentsline{toc}{section}{Lista de abreviaturas y siglas}
+
+\begin{longtable}{p{3cm}p{11cm}}
+\toprule
+Sigla & Significado \\
+\midrule
+ADR & \emph{Architecture Decision Record} (registro de decisión de arquitectura) \\
+BM25 & \emph{Best Matching 25} (función de ponderación léxica de recuperación) \\
+CONOSCE & Portal de datos abiertos de las contrataciones del Estado (OSCE) \\
+CUBSO & Catálogo Único de Bienes, Servicios y Obras \\
+DCG / NDCG & \emph{(Normalized) Discounted Cumulative Gain} \\
+GBDT & \emph{Gradient Boosted Decision Trees} (árboles de decisión con \emph{gradient boosting}) \\
+IC & Intervalo de confianza \\
+IDF & \emph{Inverse Document Frequency} (frecuencia inversa de documento) \\
+MMR & \emph{Maximal Marginal Relevance} (relevancia marginal máxima) \\
+MTPE & Ministerio de Trabajo y Promoción del Empleo \\
+MYPE & Micro y pequeña empresa \\
+OSCE & Organismo Supervisor de las Contrataciones del Estado \\
+PU & \emph{Positive-Unlabeled} (positivo--no etiquetado) \\
+REMYPE & Registro Nacional de la Micro y Pequeña Empresa \\
+RUC & Registro Único de Contribuyentes \\
+SBERT & \emph{Sentence-BERT} \\
+SUNAT & Superintendencia Nacional de Aduanas y de Administración Tributaria \\
+TF-IDF & \emph{Term Frequency--Inverse Document Frequency} \\
+\bottomrule
+\end{longtable}
+\newpage
+
+% ── Prólogo ──
+\section*{Prólogo}
+\addcontentsline{toc}{section}{Prólogo}
+
+Este documento es la versión corregida del trabajo de investigación. Al diseño, la construcción y la evaluación
+\emph{offline} del sistema de recomendación se suman las correcciones que pidió un dictamen técnico con siete
+observaciones. La más importante fue una fuga de información, pero no en el cálculo de las características, que ya
+respetaba el tiempo, sino en la forma de \emph{seleccionar} la muestra de entrenamiento. Ese defecto se corrigió, se
+midió cuánto pesaba y se blindó con una prueba de regresión; de hecho, todas las cifras del informe salen de volver a
+entrenar la escalera con la muestra corregida. Las otras seis observaciones (el encuadre de la población evaluada, el
+carácter exploratorio del arranque en frío, la correspondencia entre las fórmulas y el código, la correctitud del
+\emph{software} y la reproducibilidad) se atienden en los capítulos que les tocan.
+
+La estructura sigue el formato de trabajo de investigación de la Facultad de Ciencias. El Capítulo~I plantea el
+problema, la justificación, los objetivos y las hipótesis. El Capítulo~II arma el marco teórico, desde los paradigmas
+de recomendación y la representación del texto hasta el aprendizaje de ordenamiento, el \emph{gradient boosting}, los
+embeddings densos, el arranque en frío, la evaluación temporal y la arquitectura de datos. El Capítulo~III cuenta el
+desarrollo: los datos, el pipeline, el protocolo y la escalera de modelos con sus resultados. El Capítulo~IV los
+analiza y los discute, y el Capítulo~V apunta las brechas y el trabajo que queda por delante. Cierran las
+conclusiones, las recomendaciones, las referencias y los anexos. Toda la evidencia reproducible de las correcciones
+acompaña al informe en el repositorio del proyecto, en la carpeta \texttt{docs/correccion/}.
+\newpage
+
+% ══════════════════════════════════════════════════════════════════
+\section{Capítulo I. Introducción}
+
+\subsection{Descripción del problema de investigación}
+
+La contratación pública es uno de los instrumentos de gasto más grandes de cualquier Estado. La OCDE estima que las
+compras públicas equivalen, en promedio, al 12.7\,\% del producto interno bruto de sus países miembros [13]; en el
+Perú, el sistema de contrataciones mueve cada año una fracción significativa del presupuesto nacional a través de
+miles de procedimientos de selección. El Organismo Supervisor de las Contrataciones del Estado (OSCE) publica esos
+procedimientos en su portal de datos abiertos CONOSCE [1], con información sobre el objeto contratado, la entidad
+convocante, los montos referenciales, los postores y los adjudicatarios.
+
+Para una micro o pequeña empresa (MYPE), el acceso a ese mercado no se limita a cumplir los requisitos legales de
+una convocatoria: primero hay que \emph{encontrarla}. Cada semana se publican cientos de nuevos procedimientos de
+bienes y servicios; en los datos usados en este trabajo, la mediana es de unos 2\,451 ítems de bienes y servicios
+abiertos por lunes. Un proveedor que quiera postular debe revisar ese catálogo, filtrar por lo que le compete y
+decidir a qué convocatorias presentarse, con plazos cortos y recursos limitados. El costo de búsqueda es, en la
+práctica, una barrera de entrada tan real como los requisitos formales.
+
+A esa avalancha de oferta se le suma la escasez de experiencia del lado del proveedor. El historial de postulaciones
+es muy fino: la matriz de interacciones proveedor$\times$ítem tiene una densidad de apenas 0.002\,\%, el 42\,\% de
+los proveedores se presentó una sola vez y el proveedor típico ha ofertado a menos de cinco rubros distintos en toda
+su historia. Con tan pocos datos por usuario, el filtrado colaborativo clásico a nivel de ítem queda descartado; la
+alternativa es apoyarse en el \emph{contenido} de las convocatorias y en señales agregadas de cómo se ha comportado
+el proveedor.
+
+Un sistema de recomendación que, a partir del historial de postulaciones y del perfil del proveedor, ordene las
+convocatorias por relevancia reduciría ese costo de búsqueda. El problema, sin embargo, tiene tres propiedades que
+lo diferencian de la recomendación ordinaria de productos o de contenidos y que condicionan todo el diseño:
+
+\begin{enumerate}[leftmargin=1.4cm]
+    \item \textbf{Ítems efímeros.} Cada convocatoria es un ítem nuevo que nunca se repite; una vez cerrado el plazo,
+    ese ítem no vuelve a aparecer. En términos de recomendación, \emph{todos} los candidatos son ítems fríos: no hay
+    interacciones previas con el ítem concreto que se recomienda. Por eso el filtrado colaborativo a nivel de ítem no
+    se aplica [3], y la señal útil debe construirse a partir de los atributos del ítem (su descripción, su rubro, su
+    entidad, su región) y de cuánto se parecen a lo que el proveedor ya hizo.
+    \item \textbf{Retroalimentación \emph{positive-unlabeled}.} Solo se observa quién postuló. Que un proveedor no
+    haya ofertado a una convocatoria no significa que no le interesara: puede no haberla visto, no haber tenido
+    tiempo o no haber reunido los requisitos. Los ``no'' no son negativos verdaderos, sino ausencias de evidencia
+    [9]. Esto condiciona cómo se construye la etiqueta y cómo se interpretan las métricas: el valor absoluto de
+    recall o NDCG no es una estimación insesgada del interés real.
+    \item \textbf{Temporalidad estricta.} Las fuentes públicas de CONOSCE contienen sobre todo procesos ya
+    adjudicados; los procesos recientes aún no tienen resultado. Esto introduce un sesgo de selección (se ve más lo
+    viejo y resuelto que lo nuevo), que se atiende integrando procesos nulos, desiertos y sanciones, y una exigencia
+    temporal: ninguna característica ni ninguna etiqueta puede usar información que no se conociera en la fecha en que
+    se toma la decisión.
+\end{enumerate}
+
+Una de estas dificultades esconde un problema mayor: el de los proveedores nuevos. Sin historial de postulaciones, el
+sistema no tiene con qué armarles un perfil de contenido; es el \emph{arranque en frío} del lado del usuario. El
+proyecto se pregunta si un dato demográfico del proveedor, su región geográfica obtenida de registros públicos, basta
+para darle recomendaciones no triviales a quien aún no ha ofertado nada.
+
+Vale la pena dejar claro desde ya sobre quién se mide. La evaluación recae sobre los \textbf{proveedores
+participantes}, es decir, los que efectivamente ofertaron a algún candidato de la fecha. Sobre las MYPE que nunca han
+postulado no se afirma nada: no hay etiqueta observada para ellas y quedan fuera del alcance. Y las cifras de tamaño
+del mercado, del orden del millón de oportunidades al año y la alta participación de las MYPE en la economía formal,
+son estimaciones externas de CONOSCE e INEI/PRODUCE que aquí sirven de contexto, no de resultado.
+
+\subsection{Formulación del problema}
+
+\subsubsection{Problema general}
+¿Es posible construir un sistema de recomendación que ordene las convocatorias públicas abiertas por relevancia para
+cada proveedor MYPE, usando únicamente datos públicos y un protocolo de evaluación temporal sin fuga de información,
+de modo que supere de forma consistente a una línea base de contenido?
+
+\subsubsection{Problemas específicos}
+\begin{enumerate}[leftmargin=1.4cm]
+    \item ¿Qué arquitectura de datos y qué reglas temporales garantizan que ninguna característica ni la selección de
+    la muestra de entrenamiento usen información del futuro?
+    \item ¿Qué familia de modelos de ordenamiento aprovecha mejor las señales de contenido y de comportamiento, y en
+    qué magnitud supera a la línea base?
+    \item ¿Puede un dato público de la región del proveedor resolver el arranque en frío de forma específica del
+    modelo, más allá de una regla trivial de coincidencia geográfica?
+    \item ¿Aporta señal una representación densa del texto (embeddings) o una léxica alternativa (BM25) sobre el
+    coseno TF-IDF?
+\end{enumerate}
+
+\subsection{Justificación}
+
+\subsubsection{Justificación práctica}
+Las compras públicas son un mercado grande y la barrera de entrada para una MYPE no es solo cumplir requisitos, sino
+\emph{encontrar} a tiempo la convocatoria pertinente entre miles. Un recomendador que ordene las oportunidades por
+relevancia ataca directamente esa barrera de búsqueda. Aunque este trabajo es una evaluación \emph{offline} y no
+mide todavía el efecto sobre el comportamiento real, deja construido un servicio de referencia que reproduce la
+evaluación como flujo de consulta, listo para un piloto.
+
+\subsubsection{Justificación metodológica}
+El trabajo aporta una evaluación metodológicamente cuidadosa de un recomendador en un dominio poco estudiado: un
+protocolo temporal pre-registrado, con cortes rodantes, periodo de embargo y criterios de promoción fijados de
+antemano, que evita la fuga de información del futuro hacia el aprendizaje y el \emph{HARKing} (formular hipótesis
+después de ver los resultados). Los resultados negativos se reportan tal cual. Esta disciplina es, por sí misma, una
+contribución transferible a otros recomendadores con estructura temporal.
+
+\subsubsection{Justificación teórica}
+El proyecto incorpora una fuente de datos, el padrón reducido del RUC de SUNAT, que hasta donde se pudo revisar no se
+había usado antes como entrada de un recomendador de contrataciones, y contrasta empíricamente representaciones
+léxicas y densas del texto en una nomenclatura administrativa. Los dos aportes alimentan la discusión, aún abierta,
+sobre qué representación rinde mejor en dominios de vocabulario técnico y controlado.
+
+\subsection{Objetivos del estudio}
+
+\subsubsection{Objetivo general}
+Construir y evaluar un sistema de recomendación de convocatorias públicas para proveedores MYPE del Perú, usando las
+fuentes abiertas del OSCE [1], del REMYPE [2] y de SUNAT [17], sobre un protocolo de evaluación temporal que evite la
+fuga de información del futuro hacia el aprendizaje.
+
+\subsubsection{Objetivos específicos}
+\begin{enumerate}[leftmargin=1.4cm]
+    \item Diseñar un \emph{lakehouse} local (bronze--silver--gold) que ingeste las fuentes de CONOSCE, REMYPE y
+    SUNAT, con contratos de esquema, trazabilidad por fila y reglas de tiempo (\emph{as-of}) que impidan que una
+    característica mire el futuro.
+    \item Definir y pre-registrar un protocolo de evaluación temporal con cortes rodantes, un periodo de embargo,
+    métricas principales y criterios de promoción, antes de correr cualquier modelo. La selección de la muestra de
+    entrenamiento debe elegirse \emph{as-of} el límite de cada corte, para que tampoco mire el futuro.
+    \item Implementar una escalera de modelos y evaluar cada uno frente al anterior en los cuatro cortes de prueba.
+    \item Verificar la ausencia de fuga de información mediante una prueba de permutación de etiquetas, el análisis
+    de una sola característica y la permutación de familias.
+    \item Cuantificar si los modelos mantienen su calidad en días distintos al lunes.
+    \item Resolver el arranque en frío incorporando una fuente pública de la región del proveedor (padrón reducido
+    del RUC) y evaluar el modelo resultante con el mismo criterio pre-registrado.
+    \item Medir si una representación densa del texto (embeddings) o una léxica alternativa (BM25) aportan señal
+    sobre el coseno TF-IDF del modelo adoptado, cerrando el estudio de la representación.
+    \item Evaluar una capa de reordenamiento por diversidad (MMR) sobre el modelo adoptado.
+    \item Implementar un servicio local de referencia que reproduzca la evaluación como flujo de consulta, con
+    autenticación, registro de exposición y \emph{onboarding}.
+\end{enumerate}
+
+\subsection{Hipótesis}
+
+\subsubsection{Hipótesis principal}
+Un algoritmo de \emph{learning-to-rank} que combine la similitud textual entre el ítem convocado y el histórico del
+proveedor, la coincidencia geográfica y de rubro, y la actividad reciente, ordena las convocatorias de modo que el
+NDCG@10 supera en al menos un 15\,\% relativo al de una línea base de contenido con pesos fijos, de forma
+consistente en cuatro cortes temporales que cubren un año fiscal.
+
+\subsubsection{Hipótesis secundaria}
+Incorporar la región declarada en registros públicos (el padrón reducido del RUC de SUNAT) permite a un modelo de
+arranque en frío ordenar las convocatorias de los proveedores sin historial mejor que M2, que les devuelve un orden
+casi aleatorio.
+
+\subsubsection{Variables}
+La variable dependiente principal es el NDCG@10 de la lista recomendada por consulta. Las variables independientes
+son el modelo de ordenamiento y el conjunto de características que recibe (texto, geografía, entidad, rubro,
+actividad, monto, ítem, condición MYPE, popularidad y, en los experimentos de representación, embedding o BM25). La
+unidad de análisis es la consulta (un proveedor en una fecha de decisión); la incertidumbre se agrega por proveedor.
+
+\subsection{Alcances y limitaciones}
+
+El alcance es el diseño, la construcción y la evaluación \emph{offline} de un recomendador que usa únicamente datos
+públicos, más un servicio de referencia local que reproduce la evaluación como flujo de consulta. Quedan fuera del
+alcance: cualquier afirmación sobre ahorro de tiempo o efecto económico (que exigiría un piloto con usuarios), la
+exposición pública del servicio, y la evaluación sobre MYPE que nunca han postulado. Las limitaciones se detallan en
+el Capítulo~IV; las principales son la naturaleza retrospectiva de la evaluación, la etiqueta
+\emph{positive-unlabeled} y el supuesto temporal de la fuente de región en el arranque en frío.
+
+% ══════════════════════════════════════════════════════════════════
+\section{Capítulo II. Marco teórico}
+
+\subsection{Sistemas de recomendación: paradigmas}
+
+Un sistema de recomendación estima, para un usuario y un conjunto de ítems candidatos, una medida de relevancia que
+permite ordenarlos o seleccionar un subconjunto [20]. La taxonomía clásica distingue tres paradigmas. El
+\textbf{filtrado colaborativo} usa las interacciones pasadas entre usuarios e ítems, bajo el supuesto de que
+usuarios con gustos parecidos en el pasado los tendrán en el futuro; su forma moderna es la factorización de
+matrices, que aprende un vector latente por usuario y por ítem [3]. El \textbf{filtrado basado en contenido}
+representa ítems y usuario con atributos explícitos y recomienda ítems cuyo perfil se parece al historial del
+usuario. Los \textbf{sistemas híbridos} combinan ambas señales, típicamente aprendiendo un modelo que recibe tanto
+rasgos de contenido como estadísticos de interacción.
+
+En la contratación pública el filtrado colaborativo a nivel de ítem no aplica: cada convocatoria es nueva, la matriz
+proveedor$\times$ítem es extremadamente dispersa (densidad 0.002\,\%) y una proporción alta de proveedores tiene una
+sola interacción. Sin embargo, las interacciones sí informan a nivel agregado: quien postuló mucho a un rubro, a una
+entidad o en un departamento tiende a seguir haciéndolo. Por eso el enfoque adoptado es \emph{basado en contenido
+con señales agregadas de la interacción}, materializado como un problema de aprendizaje de ordenamiento.
+
+\subsection{Retroalimentación implícita y aprendizaje \emph{positive-unlabeled}}
+
+Cuando no hay calificaciones explícitas, se trabaja con retroalimentación implícita: clics, compras o, aquí,
+postulaciones [9]. Una propiedad incómoda de esta señal es que solo los positivos están etiquetados; los ``no
+observados'' son una mezcla de verdaderos negativos y de positivos que no se vieron. Es el escenario
+\emph{positive-unlabeled} (PU). El tratamiento habitual es muestrear negativos entre los no observados [10] y, sobre
+todo, interpretar las métricas con cuidado: con etiquetas incompletas, el recall observado dentro de un top-$k$ no
+estima de forma insesgada el recall verdadero, y su sesgo no tiene una dirección fija. Por eso en este trabajo se
+mide el \emph{orden} entre las oportunidades observadas, no una tasa absoluta de acierto.
+
+\subsection{Representación textual: TF-IDF y similitud coseno}
+
+El modelo de espacio vectorial representa cada documento como un vector sobre el vocabulario, donde cada componente
+pondera un término. El esquema TF-IDF combina la frecuencia del término en el documento (TF) con su rareza en el
+corpus (IDF) [21]. En este proyecto el peso de un término se calcula como lo implementa \texttt{scikit-learn}
+(\texttt{ml/texto.py}), con frecuencia sublineal, IDF suavizada y normalización L2, y no con la forma elemental
+$\mathrm{tf}\cdot\log(N/\mathrm{df})$ que a veces se cita:
+\[
+\text{peso}(w,d) = \bigl(1 + \ln \mathrm{tf}(w,d)\bigr)\cdot\Bigl(\ln\tfrac{1+N}{1+\mathrm{df}(w)} + 1\Bigr),
+\qquad \text{y luego el vector del documento se normaliza en } L_2,
+\]
+donde $\mathrm{tf}(w,d)$ es la frecuencia del término $w$ en el documento $d$, $\mathrm{df}(w)$ el número de
+documentos que lo contienen y $N$ el total de documentos. La frecuencia sublineal evita que un término muy repetido
+domine; el ``+1'' en la IDF impide que un término presente en todos los documentos tenga peso cero; la normalización
+L2 hace que el coseno entre dos vectores sea simplemente su producto punto.
+
+En este proyecto el ``documento'' del ítem es la concatenación de su descripción y la de su rubro CUBSO. El
+``documento'' del proveedor es la \textbf{suma de los vectores TF-IDF de los ítems a los que ofertó, ponderada por la
+regla de atribución, y luego normalizada}. Los pesos de atribución distinguen el \textbf{tipo de participación}: una
+oferta directa con el propio RUC pesa 1.0 (regla v1) y una oferta dentro de un consorcio pesa 0.5 (regla v2); no hay
+ningún descuento por antigüedad en la agregación. La similitud coseno resultante entre el vector del proveedor y el
+del ítem candidato es la característica \texttt{x\_texto\_cos}, que resulta ser la señal de mayor peso del modelo.
+
+\subsection{Representación textual: BM25}
+
+Una variante más elaborada del mismo principio léxico es \textbf{BM25} [34], el estándar de la recuperación de
+información. Su puntaje de un documento $d$ frente a una consulta $q$ es:
+\[
+\text{BM25}(q,d) = \sum_{t \in q} \text{IDF}(t)\cdot\frac{f(t,d)\,(k_1 + 1)}{f(t,d) + k_1\left(1 - b + b\,\dfrac{|d|}{\text{avgdl}}\right)},
+\]
+donde $f(t,d)$ es la frecuencia del término $t$ en el documento, $|d|$ la longitud del documento y avgdl la longitud
+promedio del corpus. Frente al coseno TF-IDF, BM25 introduce dos refinamientos: una \emph{saturación} de la
+frecuencia de término controlada por $k_1$ (repetir un término aporta cada vez menos) y una \emph{normalización por
+longitud} controlada por $b$ (los documentos largos no se ven injustamente favorecidos). En teoría es más fino que
+el coseno TF-IDF; si ayuda o no en este dominio es una pregunta empírica. En la variante BM25 del proyecto la
+``consulta'' del proveedor se arma con las frecuencias de término crudas de su historial, normalizadas en L2, y el
+ítem es el ``documento'' puntuado con pesos BM25; se usan $k_1=1.5$ y $b=0.75$, sin ajustar.
+
+\subsection{Aprendizaje de ordenamiento (\emph{learning-to-rank})}
+
+Ordenar candidatos por relevancia se aborda con tres familias de métodos [4]. Los \emph{pointwise} predicen una
+puntuación independiente por ítem y ordenan por ella; los \emph{pairwise} aprenden a ordenar correctamente pares de
+ítems; los \emph{listwise} optimizan directamente una métrica sobre la lista completa. Se usa \textbf{LambdaRank}
+[5], que define directamente los $\lambda$-gradientes como el cambio en la métrica (NDCG) al intercambiar dos ítems
+en la lista, de modo que optimiza la métrica sin necesidad de una pérdida diferenciable. En la práctica, cada ítem
+recibe un gradiente proporcional a cuánto mejoraría el NDCG si subiera o bajara una posición, ponderado por la
+ganancia de información de esa posición.
+
+\subsection{Métricas de evaluación}
+
+La métrica principal es el \textbf{NDCG@$k$} [7], que premia colocar los ítems relevantes cerca de la cima de la
+lista:
+\[
+\text{DCG@}k = \sum_{i=1}^{k} \frac{2^{r_i} - 1}{\log_2(i+1)}, \qquad
+\text{NDCG@}k = \frac{\text{DCG@}k}{\text{IDCG@}k},
+\]
+con $r_i$ la relevancia en la posición $i$ e IDCG el DCG del orden ideal (los relevantes arriba). Se usa ganancia
+binaria ($r_i\in\{0,1\}$, donde 1 significa ``ofertó'') y $k=10$. El NDCG vale 1 cuando todos los relevantes
+observados están en las primeras posiciones y tiende a 0 cuando están al fondo. Como métricas de apoyo se reportan
+la \textbf{cobertura@$k$} (fracción del catálogo que llega a aparecer en algún top-$k$) y la \textbf{diversidad@$k$}
+(disimilitud media entre los ítems del top-$k$), relevantes para evaluar el reordenamiento por diversidad.
+
+\subsection{\emph{Gradient boosting} y LightGBM}
+
+El \emph{gradient boosting} [22] construye un modelo aditivo como suma de árboles de decisión pequeños, donde cada
+árbol se ajusta al gradiente negativo de la pérdida respecto de la predicción acumulada. Así, cada árbol corrige los
+errores del conjunto anterior. \textbf{LightGBM} [6] es una implementación eficiente que introduce el muestreo por
+gradiente unilateral (GOSS), que concentra el cómputo en los ejemplos con mayor gradiente, y el agrupamiento
+exclusivo de características (EFB), que comprime características dispersas mutuamente excluyentes. Crece los árboles
+\emph{por hoja} (\emph{leaf-wise}), eligiendo en cada paso la hoja que más reduce la pérdida; los hiperparámetros
+\texttt{num\_leaves} y \texttt{min\_data\_in\_leaf} controlan la complejidad y el sobreajuste. En modo LambdaRank,
+los gradientes son los $\lambda$-gradientes descritos arriba, de modo que cada árbol mejora directamente el orden de
+las listas. A diferencia de un modelo lineal, un GBDT capta interacciones no lineales entre características: una
+combinación concreta de rubro, región y monto puede importar más que la suma de sus efectos por separado.
+
+\subsection{Modelos de dos torres}
+
+Un modelo de dos torres [23] aprende por separado un vector denso del usuario y uno del ítem (cada uno producido por
+una red neuronal, las ``torres'') y estima la relevancia como su producto punto. Su ventaja es la eficiencia de
+servicio: los vectores de ítem se precomputan y la recomendación se reduce a una búsqueda de vecinos cercanos. Su
+desventaja en este dominio es doble: el producto punto no capta interacciones entre características tan bien como un
+GBDT, y las torres necesitan muchas interacciones para aprender representaciones útiles; con una matriz tan dispersa,
+el resultado suele degradarse [3].
+
+\subsection{Embeddings densos y modelos de lenguaje}
+
+Los modelos basados en \emph{transformers} como BERT [24] convierten un texto en un vector denso donde la proximidad
+refleja similitud de significado, no solo coincidencia de palabras. Sentence-BERT [19] adapta esa idea para producir
+un único vector por oración o documento, comparable por coseno. La familia \textbf{E5} [18] entrena embeddings
+multilingües mediante aprendizaje contrastivo sobre pares de texto; en este trabajo se usa
+\texttt{multilingual-e5-small} (12 capas, 384 dimensiones), congelado. Un fenómeno conocido de estos modelos es la
+\emph{anisotropía}: los vectores tienden a concentrarse en un cono del espacio, de modo que los cosenos quedan muy
+juntos y poco discriminativos [25]; se corrige restando el vector promedio del corpus y renormalizando. La promesa
+de los embeddings densos es captar sinónimos y reformulaciones que el léxico no ve; su riesgo, en un dominio de
+nomenclatura controlada, es añadir ruido donde la coincidencia exacta de términos ya es muy informativa [33].
+
+\subsection{Reordenamiento por diversidad: MMR}
+
+La relevancia marginal máxima (MMR) [35] es una capa de reordenamiento sobre una lista ya ordenada por relevancia.
+En cada posición elige el candidato que maximiza
+\[
+\text{MMR}(i) = \lambda\cdot\text{rel}(i) - (1-\lambda)\max_{j\in S}\text{sim}(i,j),
+\]
+donde $S$ es el conjunto ya seleccionado, $\text{rel}(i)$ la relevancia del candidato y $\text{sim}(i,j)$ su
+similitud con lo ya elegido. Con $\lambda=1$ no reordena (recupera el orden por relevancia); al bajar $\lambda$ entra
+diversidad a costa de relevancia. Por construcción MMR no puede mejorar la relevancia pura, así que lo que se evalúa
+es el \emph{canje} entre relevancia perdida y diversidad ganada.
+
+\subsection{Arranque en frío}
+
+Hay arranque en frío cuando no existen interacciones previas del usuario o del ítem [15]. En la contratación pública
+peruana todos los ítems son nuevos por definición, pero algunos proveedores tienen historial y otros no; el problema
+relevante es el del \emph{usuario} nuevo. Las estrategias habituales son usar atributos propios del usuario
+(ubicación, datos demográficos, sector) o modelos híbridos que degradan con elegancia cuando falta el historial
+[15][20]. La ubicación es un predictor frecuente en recomendadores con componente local [32]; en este dominio el
+55\,\% de las ofertas de un proveedor es a convocatorias de su propio departamento, lo que sugiere que la región es
+una señal fuerte para el arranque en frío. La región se toma del padrón reducido del RUC de SUNAT [17], una fuente
+pública y gratuita.
+
+\subsection{Recomendación de ítems efímeros: noticias y empleo}
+
+Aunque la contratación pública se ha estudiado poco como problema de recomendación, hay dominios maduros con la misma
+dificultad de fondo, la de los ítems de vida corta que no se repiten, de los que se puede aprender. La recomendación
+de \textbf{noticias} [29] enfrenta un catálogo que se renueva cada hora: como el ítem concreto nunca
+reaparece, la señal útil es el contenido del artículo y el historial de lectura del usuario, no el comportamiento
+agregado sobre ese ítem. La recomendación de \textbf{ofertas de empleo} [30] comparte la estructura: cada vacante es
+nueva, el ``match'' depende de la afinidad entre el perfil del candidato y la descripción del puesto, y la
+retroalimentación (postulaciones) es implícita y positive-unlabeled. En ambos casos la literatura converge en
+enfoques basados en contenido con señales de comportamiento agregadas, exactamente la forma del modelo adoptado aquí.
+La contratación añade, sobre esos dominios, una nomenclatura administrativa controlada (CUBSO) que hace competitivas
+las representaciones léxicas, y una exigencia temporal más estricta por el sesgo de selección de las fuentes.
+
+\subsection{Evaluación temporal y pre-registro}
+
+Partir los datos al azar en entrenamiento y prueba sobreestima el rendimiento de un sistema con estructura temporal,
+porque permite aprender del futuro y evaluarse en el pasado [8]. Lo correcto es cortar por fecha: entrenar con lo
+anterior a un instante y evaluar con lo posterior. El \textbf{pre-registro} fija de antemano las métricas, los
+cortes y los umbrales de decisión, para evitar el \emph{HARKing}, esto es, formular o ajustar la hipótesis después de
+ver los resultados, algo que infla la tasa de falsos hallazgos [26]. En este trabajo cada modelo tiene su criterio de
+promoción escrito en un registro de decisión de arquitectura (ADR) guardado en el control de versiones antes de
+correr el experimento; los resultados negativos se reportan sin maquillaje.
+
+\subsection{Estimación de incertidumbre: \emph{bootstrap}}
+
+La incertidumbre de las métricas se estima con \emph{bootstrap} [27]: se remuestrea el conjunto de evaluación con
+reemplazo muchas veces y se recalcula la métrica, obteniendo una distribución empírica de la que se leen los
+intervalos de confianza. Una sutileza importante es la unidad de remuestreo: las consultas de un mismo proveedor no
+son independientes (comparten su perfil e historial), así que se remuestrean \textbf{proveedores completos}, no
+consultas sueltas. Se usan $B=1\,000$ réplicas para los intervalos ordinarios y $B=10\,000$ para la corrección por
+multiplicidad cuando un mismo corte se inspecciona más de una vez (ajuste de Bonferroni sobre los niveles de
+confianza).
+
+\subsection{Representaciones léxicas frente a densas}
+
+Sigue abierta la discusión sobre cuándo conviene una representación léxica (TF-IDF, BM25) y cuándo una densa (BERT,
+E5) [33]. Las léxicas son muy competitivas cuando la consulta contiene términos técnicos, códigos o nombres propios
+que deben coincidir literalmente; las densas ayudan cuando el usuario y el documento usan palabras distintas para la
+misma idea. La contratación pública mezcla ambas situaciones: hay descripciones con vocabulario controlado (CUBSO) y
+descripciones redactadas libremente. Este trabajo contrasta las tres representaciones en el mismo protocolo.
+
+\subsection{Arquitectura \emph{lakehouse}}
+
+Un \emph{lakehouse} [28] combina la flexibilidad del \emph{data lake} (archivos abiertos, sin esquema rígido) con
+las garantías del \emph{data warehouse} (esquemas, SQL, transacciones, trazabilidad). La implementación de este
+trabajo tiene tres capas. La capa \textbf{bronze} guarda los archivos originales tal como se descargaron, cada uno
+con su huella SHA-256 y un manifiesto de procedencia. La capa \textbf{silver} contiene tablas en formato Parquet con
+esquema validado (con Pandera) y, de forma central para la disciplina temporal, la fecha \emph{desde la cual se
+conoce} cada dato, que habilita las reglas \emph{as-of}. La capa \textbf{gold} contiene lo que consume el modelo
+(candidatos, consultas, perfiles, características, texto, embeddings y padrón), con un \texttt{run\_id} que enlaza
+cada corrida con el \emph{commit} del código y con los hashes de las capas anteriores. Todo se consulta con DuckDB,
+un motor analítico embebido, y las transformaciones de silver se escriben en dbt [16].
+
+% ══════════════════════════════════════════════════════════════════
+\section{Capítulo III. Desarrollo del trabajo de investigación}
+
+\subsection{Metodología de desarrollo}
+
+El trabajo siguió una metodología iterativa inspirada en el ciclo de minería de datos (comprensión del negocio y de
+los datos, preparación, modelado, evaluación y despliegue), pero organizada en fases con un principio rector: cada
+fase fija por escrito, antes de ejecutarse, qué pregunta responde y con qué criterio se decide. Las fases fueron:
+(1) ingesta y construcción del \emph{lakehouse}; (2) definición del protocolo temporal y de las líneas base;
+(3) modelado de la escalera principal (M0--M2) y las pruebas de fuga; (3b) confirmación con el corte C5 y primer
+ataque al arranque en frío; (6) representación del texto con embeddings densos (M5); y (7) representación léxica
+alternativa (BM25, M6), reordenamiento por diversidad (MMR, M7) y el servicio de referencia. La corrección de la
+fuga por selección de la muestra señalada por el dictamen se aplicó de forma transversal, reentrenando toda la
+escalera. Cada fase dejó un documento de resultados y uno o más registros de decisión de arquitectura (ADR); la
+trazabilidad entre el código, los datos y los resultados es parte del diseño, no un añadido posterior.
+
+\subsection{Fuentes de datos}
+
+Se ingresaron 95 archivos provenientes de 12 fuentes públicas, en tres \emph{snapshots} (octubre y noviembre de
+2026). Las fuentes se agrupan en tres orígenes:
+
+\begin{itemize}[leftmargin=1.4cm]
+    \item \textbf{CONOSCE / OSCE} [1]: los procedimientos de selección (objeto, entidad, montos, fechas, estado), los
+    postores y adjudicatarios, el catálogo CUBSO de bienes y servicios, y los registros de sanciones a proveedores.
+    De aquí salen los ítems (las convocatorias), las interacciones (quién ofertó y quién ganó) y buena parte de los
+    atributos del ítem.
+    \item \textbf{REMYPE / MTPE} [2]: el Registro Nacional de la Micro y Pequeña Empresa, del que se obtiene la
+    condición MYPE del proveedor (micro, pequeña) y su fecha de acreditación, usada \emph{as-of}.
+    \item \textbf{SUNAT} [17]: el padrón reducido del RUC, público y gratuito, del que se obtiene el estado del
+    contribuyente y el ubigeo (código de ubicación geográfica) del que se derivan los dos dígitos del departamento,
+    empleado en el arranque en frío.
+\end{itemize}
+
+\subsection{Estadísticos descriptivos}
+
+El Cuadro~\ref{tab:descriptivos} resume la magnitud y la forma de los datos que alimentan el sistema. Dos rasgos
+dominan el diseño: la \textbf{dispersión} de la matriz de interacciones (densidad 0.002\,\%, con un 42\,\% de
+proveedores que postuló una sola vez en toda su historia) y la \textbf{localidad} de la actividad (el 55\,\% de las
+ofertas de un proveedor es a convocatorias de su propio departamento). La primera descarta el filtrado colaborativo
+a nivel de ítem; la segunda justifica usar la región como señal de arranque en frío.
+
+\begin{table}[H]
+\centering
+\caption{Estadísticos descriptivos de las fuentes y del conjunto de evaluación}
+\label{tab:descriptivos}
+\begin{tabular}{p{9cm}r}
+\toprule
+Magnitud & Valor \\
+\midrule
+Archivos ingeridos (12 fuentes, 3 \emph{snapshots}) & 95 \\
+Tablas limpias en la capa silver & 11 \\
+RUC distintos presentes en las fuentes & 136\,974 \\
+Densidad de la matriz proveedor$\times$ítem & 0.002\,\% \\
+Proveedores que postularon una sola vez & 42\,\% \\
+Familias de proceso de selección & 8 \\
+Ítems de bienes y servicios abiertos por lunes (mediana) & $\approx$2\,451 \\
+Consultas evaluadas en C1--C4 & 26\,000 \\
+Proveedores únicos evaluados en C1--C4 & 11\,499 \\
+Proveedores que aportan una sola consulta (de los evaluados) & 53\,\% \\
+Ofertas de un proveedor a su propio departamento & 55\,\% \\
+RUC en el padrón reducido de SUNAT & 18.5 millones \\
+RUC del padrón con ubigeo (departamento derivable) & 2.7 millones \\
+Cobertura de región de los proveedores fríos (con padrón) & 70.2\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{El pipeline de datos}
+
+El pipeline lleva las fuentes por las tres capas del \emph{lakehouse}. En \textbf{bronze} se guardan los archivos
+originales con su SHA-256 y un manifiesto. En \textbf{silver} se producen 11 tablas Parquet limpias y validadas, con
+las reglas \emph{as-of} escritas en DuckDB y las transformaciones en dbt [16]; cada fila lleva la fecha desde la cual
+se conoce el dato. En \textbf{gold} se materializan las tablas que consume el modelo: los candidatos de cada lunes,
+las consultas (proveedor$\times$fecha), los perfiles \emph{as-of} del proveedor, las características
+proveedor$\times$ítem, el índice de texto TF-IDF, los embeddings densos y el padrón de región. Cada corrida de gold
+deja un registro con su \texttt{run\_id}, el \emph{commit} del código y los hashes de entrada, de modo que un
+resultado siempre se puede rastrear hasta los datos exactos que lo produjeron.
+
+\subsection{Validación y calidad de los datos}
+
+Las fuentes públicas llegan con inconsistencias típicas: montos nulos o negativos, fechas fuera de rango, códigos
+CUBSO ausentes, RUC mal formados y duplicados por reconvocatoria. Para que esos defectos no se propaguen al modelo,
+la capa silver impone \textbf{contratos de esquema} con Pandera (tipos, rangos y unicidad de clave por tabla) y la
+capa gold se construye con transformaciones en dbt [16] que llevan sus propias pruebas de datos (no nulos, claves
+foráneas, valores aceptados). Una fila que viola su contrato no se descarta en silencio: se registra y se cuantifica,
+de modo que la cobertura de cada característica es auditable. Esta disciplina es la que permite afirmar, por ejemplo,
+que la selección de la muestra de entrenamiento no produce positivos fantasma (cero pares mal etiquetados tras la
+corrección) o que las características de evaluación son byte-idénticas antes y después de corregir la fuga.
+
+\subsection{Reglas temporales (\emph{as-of})}
+
+El principio rector es que ninguna característica ni ninguna etiqueta puede usar información no disponible en la
+fecha de decisión. Esto se implementa con reglas \emph{as-of} en SQL: el perfil de un proveedor en el lunes $t$ se
+calcula solo con sus ofertas conocidas hasta $t$; la popularidad de un rubro se cuenta solo con el mercado conocido
+hasta $t$; la condición MYPE se toma de la acreditación vigente en $t$. La atribución de las ofertas al perfil del
+proveedor usa la regla v1 (ofertas directas con peso 1.0) o, en el análisis de sensibilidad, la v2 (consorcios con
+peso 0.5). Las etiquetas (postuló, ganó) son resultados que se guardan para evaluar y entrenar, pero nunca entran
+como características; tampoco entran la fuente del candidato, el estado del ítem ni la procedencia.
+
+\subsection{Protocolo de evaluación}
+
+El protocolo se escribió antes de correr cualquier modelo. Define un corte de validación (V) y cuatro de prueba (C1
+a C4), de 13 lunes cada uno, que en conjunto cubren un año fiscal; más adelante se añadió un corte de confirmación
+C5 (Tabla~\ref{tab:cortes}).
+
+\begin{table}[H]
+\centering
+\caption{Cortes temporales del protocolo de evaluación}
+\label{tab:cortes}
+\begin{tabular}{llll}
+\toprule
+Corte & Periodo & Lunes & Uso \\
+\midrule
+V  & Mar--May 2025 & 13 & Validación (elección de hiperparámetros) \\
+C1 & Jun--Ago 2025 & 13 & Prueba \\
+C2 & Sep--Nov 2025 & 13 & Prueba \\
+C3 & Dic 2025--Feb 2026 & 13 & Prueba \\
+C4 & Mar--May 2026 & 13 & Prueba \\
+C5 & Jun--Jul 2026 & 9 & Confirmación (etiquetas incompletas) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Desde el 1 de junio de 2026 no se evalúa ningún lunes en C1--C4 (periodo de embargo): los procesos convocados desde
+esa fecha no figuraban adjudicados al tomar el \emph{snapshot}, así que sus etiquetas están incompletas. C5 cae en
+ese periodo; por eso solo sirve para comparar modelos entre sí, nunca como estimación absoluta de calidad. Los
+hiperparámetros se eligen únicamente con V. Cada corte evalúa hasta 6\,500 consultas (500 proveedores activos
+$\times$ 13 lunes); los cuatro cortes de prueba suman 26\,000 consultas.
+
+Para entrenar un modelo cuyo corte de prueba empieza el lunes $c$ se toman los lunes de $c-104$ a $c-6$ semanas (dos
+años menos un margen de seis semanas), y las características se calculan \emph{as-of} su propio lunes [8].
+
+\subsubsection{La selección de la muestra debe ser \emph{as-of} el corte}
+
+Un dictamen técnico señaló, con razón, que la disciplina temporal debe proteger también la \textbf{selección} de los
+ejemplos de entrenamiento, no solo el cálculo de las características. En la versión original, la muestra (hasta 200
+proveedores por lunes y 100 pares negativos por consulta) se armaba \emph{antes} de aplicar el límite del corte. Ahí
+estaba el problema: una oferta conocida \emph{después} de $c$ podía colar a un proveedor en el cupo de 200,
+desplazando a uno que sí era válido \emph{as-of} $c$, o darle ``pase libre'' a un ítem como positivo dentro del cupo
+de negativos. El límite temporal llegaba tarde, cuando el desplazamiento ya había ocurrido.
+
+La corrección hace que el entrenamiento sea \textbf{por corte}: la muestra, los candidatos y la etiqueta se eligen
+\emph{as-of} el límite $c$ (macros \texttt{activos\_asof} y \texttt{etiquetas\_asof}), de modo que el mismo lunes
+puede necesitar una muestra distinta en dos cortes diferentes. En el código (\texttt{ml/features.py}), el rol
+``entrenamiento'' restringe los candidatos a los cerrados antes de $c$ y cuenta como positivo solo la oferta conocida
+hasta $c$; una oferta posterior compite como negativo. Se añadió una prueba de regresión que modifica únicamente el
+futuro y verifica que la muestra seleccionada no cambia.
+
+El defecto es real pero de magnitud pequeña: afecta entre 0.5\,\% y 1.5\,\% de los proveedores y entre 0.8\,\% y
+1.9\,\% de los pares de entrenamiento por corte, con \textbf{cero} pares mal etiquetados: ningún positivo fantasma.
+Igual de importante es lo que la fuga \emph{no} tocaba. Los roles de evaluación, confirmación y piloto diario nunca se
+vieron afectados, porque su población y su etiqueta son la verdad observada y no una muestra. Todas las cifras de este
+capítulo salen de reentrenar con la muestra corregida; además, se verificó que las características de evaluación son
+byte-idénticas antes y después (las mismas huellas SHA-256), lo que confirma que la corrección toca solo al
+entrenamiento.
+
+\subsection{Características del modelo}
+
+El modelo recibe 44 características proveedor$\times$ítem, organizadas en nueve familias. La
+Tabla~\ref{tab:familias} resume las familias y su tamaño; el catálogo completo, con la definición de cada
+característica, está en el Anexo~A. Todas se calculan \emph{as-of} el lunes de la consulta.
+
+\begin{table}[H]
+\centering
+\caption{Familias de características y número de miembros (44 en total)}
+\label{tab:familias}
+\begin{tabular}{llc}
+\toprule
+Familia & Qué captura & N.º \\
+\midrule
+Actividad    & volumen, recencia, éxito y diversidad del historial del proveedor & 11 \\
+Ítem         & atributos visibles del ítem al publicarse y competencia del mercado & 8 \\
+Rubro        & afinidad del proveedor con el CUBSO y el grupo del ítem & 7 \\
+Entidad      & afinidad del proveedor con la entidad convocante & 4 \\
+Geografía    & coincidencia regional entre el ítem y el historial del proveedor & 4 \\
+Monto        & ajuste del monto del ítem al rango histórico del proveedor & 4 \\
+MYPE         & condición y acreditación MYPE del proveedor (\emph{as-of}) & 3 \\
+Popularidad  & popularidad segmentada (M0) y global del grupo del ítem & 2 \\
+Texto        & similitud coseno TF-IDF entre el ítem y el perfil textual del proveedor & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Dos características adicionales, \texttt{x\_emb\_cos} (embedding denso, experimento M5) y \texttt{x\_bm25}
+(BM25, experimento M6), se escriben en los archivos de características pero \emph{no} entran en las 44 columnas de
+M2: los experimentos de representación las piden aparte, de modo que M2 y todas las fases anteriores se reproducen
+con exactamente las mismas 44 columnas.
+
+\subsection{Escalera de modelos}
+
+La escalera prueba una sucesión de modelos, cada uno con un criterio de adopción escrito antes de ver los
+resultados. La Tabla~\ref{tab:escalera} la resume con las cifras corregidas; las secciones siguientes detallan cada
+modelo.
+
+\begin{table}[H]
+\centering
+\caption{Resumen de la escalera de modelos (cifras corregidas)}
+\label{tab:escalera}
+\begin{tabular}{llcl}
+\toprule
+Modelo & Descripción & NDCG@10 & Decisión \\
+\midrule
+Aleatorio & orden al azar, determinista & 0.0030 & piso \\
+M0 & popularidad segmentada + recencia & 0.0037 & piso \\
+M1 & contenido con pesos fijos & 0.4147 & baseline B \\
+\textbf{M2} & LightGBM LambdaRank, 44 características & \textbf{0.4973} & \textbf{adoptado} \\
+M3 & dos torres (PyTorch) & 0.2801 & rechazado ($-$44\,\%) \\
+\textbf{M4} & \emph{ranker} frío con región declarada & \textbf{0.0979}$^*$ & \textbf{adoptado (exploratorio)} \\
+M5a & M2 + embedding denso & 0.5042 & rechazado ($+$1.4\,\%) \\
+M5b & embedding en lugar de TF-IDF & 0.4861 & rechazado ($-$2.2\,\%) \\
+M6a & M2 + BM25 & 0.4996 & rechazado ($+$0.5\,\%) \\
+M6b & BM25 en lugar de TF-IDF & 0.4942 & rechazado ($-$0.6\,\%) \\
+M7 & MMR: reordenamiento por diversidad & 0.4925$^{**}$ & capa opcional \\
+\bottomrule
+\multicolumn{4}{l}{\footnotesize $^*$NDCG@10 en C5, solo consultas sin historial (311), contra 0.0142 de M2.} \\
+\multicolumn{4}{l}{\footnotesize $^{**}$con $\lambda=0.7$: cede 1.0\,\% de NDCG@10 por subir la diversidad del top-10.}
+\end{tabular}
+\end{table}
+
+\subsubsection{Líneas base: aleatorio, M0 y M1}
+
+El piso lo marcan dos modelos. El \textbf{aleatorio} ordena los candidatos de forma determinista pero sin señal
+(0.0030 en C1--C4). \textbf{M0} ordena por popularidad segmentada por el departamento principal del proveedor (o
+``nacional'' si no tiene historial), contando las ofertas del último año a ítems del mismo grupo de rubro; queda
+casi al nivel del azar (0.0037, con su intervalo tocando el cero), señal de que la popularidad por sí sola no
+recomienda. \textbf{M1} es la línea base de contenido: combina con pesos fijos elegidos en V varias señales (la
+similitud de texto, la coincidencia de rubro y de entidad, la parte de ofertas en el departamento del ítem y el
+puntaje de M0) y llega a 0.4147 (Tabla~\ref{tab:baselines}). La hipótesis principal se mide precisamente contra M1.
+
+\begin{table}[H]
+\centering
+\caption{NDCG@10 de las líneas base por corte}
+\label{tab:baselines}
+\begin{tabular}{lcccccc}
+\toprule
+Modelo & V & C1 & C2 & C3 & C4 & C1--C4 \\
+\midrule
+Aleatorio        & 0.0023 & 0.0037 & 0.0028 & 0.0034 & 0.0020 & 0.0030 \\
+M0 (popularidad) & 0.0061 & 0.0037 & 0.0034 & 0.0050 & 0.0027 & 0.0037 \\
+M1 (contenido)   & 0.4221 & 0.3979 & 0.3796 & 0.4667 & 0.4147 & 0.4147 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{M2: LightGBM LambdaRank}
+
+M2 es el modelo central. Recibe las 44 características, se entrena con LightGBM en modo LambdaRank [5][6], y usa
+\texttt{num\_leaves}=63 y \texttt{min\_data\_in\_leaf}=50, elegidos en el corte de validación V
+(Tabla~\ref{tab:m2vsm1}). Su criterio de adopción, escrito de antemano, exigía superar a M1 con el intervalo de
+confianza por encima de cero y sin que ningún segmento cayera más de 5\,\%.
+
+El procedimiento de entrenamiento sigue la forma del problema. Cada consulta aporta sus positivos (los ítems a los que
+el proveedor ofertó, conocidos \emph{as-of} el límite del corte) y hasta 100 negativos muestreados de forma
+determinista, con una función \emph{hash} sobre la clave del par para que la muestra sea reproducible. Los ejemplos se
+agrupan por consulta, porque LightGBM necesita ese agrupamiento para calcular los $\lambda$-gradientes dentro de cada
+lista, y se entrena un único modelo por corte con la ventana de dos años previa. Los hiperparámetros
+\texttt{num\_leaves} y \texttt{min\_data\_in\_leaf} se eligieron una sola vez, en el corte de validación V, y luego se
+congelaron para los cuatro cortes de prueba, así que ningún resultado de prueba está contaminado por esa elección.
+
+\begin{table}[H]
+\centering
+\caption{M2 frente a M1: NDCG@10 por corte con intervalo \emph{bootstrap} por proveedor}
+\label{tab:m2vsm1}
+\begin{tabular}{lcccl}
+\toprule
+Corte & M2 & M1 & Diferencia & IC 95\,\% \\
+\midrule
+C1 & 0.4729 & 0.3979 & $+$0.0750 & [$+$0.0676, $+$0.0816] \\
+C2 & 0.4517 & 0.3796 & $+$0.0720 & [$+$0.0652, $+$0.0788] \\
+C3 & 0.5516 & 0.4667 & $+$0.0849 & [$+$0.0765, $+$0.0929] \\
+C4 & 0.5131 & 0.4147 & $+$0.0984 & [$+$0.0912, $+$0.1062] \\
+C1--C4 & 0.4973 & 0.4147 & $+$0.0826 & [$+$0.0789, $+$0.0866] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+M2 le gana a M1 en los cuatro cortes de prueba, con una mejora de 19.9\,\% relativo en C1--C4. Ningún intervalo de
+confianza incluye el cero y ningún segmento cae más de 5\,\%: se cumplen las dos condiciones del criterio y M2 se
+adopta. La hipótesis principal (H1, $\geq 15\,\%$) se cumple holgadamente.
+
+La ablación por familias (Tabla~\ref{tab:ablacion}) reentrena M2 quitando cada familia, para medir cuánto aporta.
+
+\begin{table}[H]
+\centering
+\caption{Ablación por familias de M2 (C1--C4). La pérdida relativa toma como referencia el modelo sin esa familia.}
+\label{tab:ablacion}
+\begin{tabular}{llcl}
+\toprule
+Familia & N.º & Pérdida relativa & IC 95\,\% de la pérdida \\
+\midrule
+Texto      & 1  & $+$13.6\,\% & [$+$0.0559, $+$0.0634] \\
+Geografía  & 4  & $+$8.8\,\%  & [$+$0.0368, $+$0.0436] \\
+Entidad    & 4  & $+$7.4\,\%  & [$+$0.0310, $+$0.0371] \\
+Rubro      & 7  & $+$2.0\,\%  & [$+$0.0078, $+$0.0118] \\
+Ítem       & 8  & $+$1.5\,\%  & [$+$0.0056, $+$0.0089] \\
+Monto      & 4  & $+$1.5\,\%  & [$+$0.0052, $+$0.0089] \\
+Actividad  & 11 & $+$1.0\,\%  & [$+$0.0034, $+$0.0063] \\
+MYPE       & 3  & $+$0.6\,\%  & [$+$0.0017, $+$0.0044] \\
+Popularidad& 2  & $+$0.5\,\%  & [$+$0.0010, $+$0.0038] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Pese a tener una sola característica, la familia de texto es la que más pesa. Aquí se cruzan tres números que es fácil
+confundir. El \textbf{57\,\%} es la importancia por ganancia de LightGBM, es decir, la fracción de la ganancia
+acumulada de las divisiones de los árboles que recae en \texttt{x\_texto\_cos}, y \emph{no} una fracción de NDCG. La
+\textbf{pérdida absoluta} al quitar la familia de texto es 0.0596 de NDCG@10. Esa pérdida, en relativo, vale 12.0\,\%
+frente al modelo completo (0.4973) y 13.6\,\% frente al modelo sin texto (0.4377), que es el número de la tabla. Vale
+notar que las ablaciones por familia \textbf{no son aditivas}: como las familias comparten información, la suma de las
+pérdidas individuales supera lo que en realidad costaría quitarlas todas a la vez.
+
+\subsubsection{M3: modelo de dos torres}
+
+M3 implementa un modelo de dos torres en PyTorch: una torre para el ítem y otra para el proveedor, con producto punto
+y 64 dimensiones. Alcanza 0.2801 en C1--C4, un 44\,\% por debajo de M2, y queda por debajo en los cinco cortes. No
+se adopta. La baja densidad de la matriz proveedor$\times$ítem (0.002\,\%) es una explicación \emph{plausible} de su
+mal desempeño, pero atribuirle toda la diferencia exigiría aislar ese factor de los demás (la optimización, y la
+representación del texto por SVD de 64 dimensiones frente al TF-IDF completo); se reporta como probable, no
+demostrada [3].
+
+\subsubsection{M4: arranque en frío con la región declarada}
+
+Los proveedores sin historial son el 7\,\% de las consultas; M2 les da 0.0122 de NDCG@10 en C1--C4, casi el azar,
+porque su perfil de contenido está vacío. M4 es un \emph{ranker} específico que usa las características del ítem, el
+tipo de RUC y una columna que indica si el departamento del ítem coincide con la región declarada del proveedor.
+Al principio, con solo el REMYPE como fuente de región, la cobertura era del 7.7\,\% y el efecto se diluía. Para
+ampliarla se incorporó el \textbf{padrón reducido del RUC de SUNAT} [17], público y gratuito: de sus 18.5 millones de
+RUC, 2.7 millones traen el ubigeo del que salen los dos dígitos del departamento. Con esa fuente la cobertura subió
+al \textbf{70.2\,\%}.
+
+\paragraph{El resultado y su carácter exploratorio.} Con la cobertura ampliada, el resultado es el de la
+Tabla~\ref{tab:m4vsm2}.
+
+\begin{table}[H]
+\centering
+\caption{M4 frente a M2 en proveedores sin historial (C5, confirmación)}
+\label{tab:m4vsm2}
+\begin{tabular}{lccl}
+\toprule
+ & M4 & M2 & Diferencia [IC 95\,\%] \\
+\midrule
+NDCG@10 (311 consultas frías) & 0.0979 & 0.0142 & $+$0.0837 [$+$0.0560, $+$0.1146] \\
+NDCG@10 global en C5 & --- & --- & $+$0.0058 [$+$0.0038, $+$0.0079] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La mejora absoluta es $+$0.0837; en relativo, $+$589\,\%, pero sobre una base de M2 de apenas 0.0142, así que se
+reporta el valor absoluto junto al relativo para que la cifra no engañe. El enrutador, que manda las consultas frías
+a M4 y el resto a M2, no empeora el NDCG@10 global de C5. Se adopta M4.
+
+Hay, sin embargo, una salvedad. El padrón se capturó el 2026-11-12 y las decisiones de C5 son de junio y julio de
+2026; en el código el padrón entra con una fecha de inicio anterior a todos los cortes, lo que \emph{permite} que el
+filtro \emph{as-of} lo acepte pero \emph{no} prueba qué domicilio conocía el sistema en junio. El supuesto no es
+descabellado, y de hecho está medido: el departamento del padrón coincide con el del REMYPE en el 90.5\,\% de 28\,555
+actores compartidos, sin que la coincidencia se degrade con la antigüedad. Aun así, como no es verificable en la fecha
+de decisión, la corrida con padrón \textbf{se reporta como exploratoria}. El desglose por procedencia lo confirma: la
+ventaja se
+concentra en las 193 de 311 consultas cuya región viene solo del padrón (M4 = 0.1403); las 22 con región verificable
+(REMYPE u \emph{onboarding}) dan 0.0768, y las 96 sin región quedan en 0.0175 ($\approx$ M2). La vía verificable en
+producción es el \emph{onboarding}: pedir la región al proveedor al registrarse, con fecha.
+
+\paragraph{La ventaja es específica del modelo.} Para separar ``el modelo aporta'' de ``basta mirar el
+departamento'', se ordenaron las mismas 311 consultas frías con cinco criterios (Tabla~\ref{tab:frio_baselines}).
+
+\begin{table}[H]
+\centering
+\caption{Líneas base del arranque en frío (C5 frío, 311 consultas; IC \emph{bootstrap} por proveedor)}
+\label{tab:frio_baselines}
+\begin{tabular}{lcl}
+\toprule
+Ranking & NDCG@10 & vs M2 [IC 95\,\%] \\
+\midrule
+M2 (piso) & 0.0142 & --- \\
+M4 sin región & 0.0162 & $\approx 0$ (ablación) \\
+Popularidad regional & 0.0024 & $-$0.0119 [$-$0.0239, $-$0.0016] \\
+Coincidencia simple (departamento) & 0.0642 & $+$0.0500 [$+$0.0309, $+$0.0731] \\
+\textbf{M4} (modelo) & \textbf{0.0979} & $+$0.0837 [$+$0.0560, $+$0.1146] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La coincidencia simple de departamento ya explica buena parte del efecto (0.0642), pero \textbf{M4 le gana con el
+intervalo por encima de cero}: la diferencia M4 vs coincidencia es $+$0.0337 [$+$0.0060, $+$0.0608]. La popularidad
+regional es inútil (por debajo de M2) y M4 sin región colapsa a M2: la región es la única columna que mueve la
+aguja, y el modelo aporta algo propio por encima del \emph{match} crudo. La ablación lo confirma: quitar
+\texttt{f\_depto\_declarado} cuesta $+$0.0817 [$+$0.0527, $+$0.1126], mientras que \texttt{f\_tipo\_ruc} no mueve nada
+($+$0.0034 [$-$0.0123, $+$0.0187]; se deja por estar pre-registrada). Una tercera columna no prevista
+(\texttt{f\_pop\_depto\_item}) se midió, no aportó y se retiró. Como C5 se miró dos veces (negativa en una fase
+anterior, positiva aquí), se reporta el intervalo corregido por multiplicidad (Bonferroni, $B=10\,000$):
+[$+$0.0564, $+$0.1135] al 95\,\%, [$+$0.0530, $+$0.1177] al 97.5\,\% y [$+$0.0488, $+$0.1225] al 99\,\%; la adopción
+se sostiene a los tres niveles.
+
+\subsubsection{M5: embeddings densos frente a TF-IDF}
+
+Como el 57\,\% de la ganancia de M2 pasa por \texttt{x\_texto\_cos}, se probó representar el texto con vectores
+densos (\texttt{multilingual-e5-small} [18], congelado, 384 dimensiones, con centrado de media). Dos variantes, con
+los mismos hiperparámetros de M2: M5a (las 44 características más \texttt{x\_emb\_cos}) y M5b (\texttt{x\_emb\_cos} en
+lugar de \texttt{x\_texto\_cos}). El criterio exigía una mejora de al menos 5\,\% en tres cortes
+(Tabla~\ref{tab:m5vsm2}).
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\caption{M5a y M5b frente a M2 en C1--C4}
+\label{tab:m5vsm2}
+\begin{tabular}{lcccc}
+\toprule
+Modelo & NDCG@10 & Diferencia vs.\ M2 & IC 95\,\% & Relativa \\
+\midrule
+M2 (adoptado)            & 0.4973 & ---       & ---                    & ---        \\
+M5a (TF-IDF + embedding) & 0.5042 & $+$0.0068 & [$+$0.0048, $+$0.0087] & $+$1.4\,\% \\
+M5b (solo embedding)     & 0.4861 & $-$0.0112 & [$-$0.0138, $-$0.0084] & $-$2.2\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ninguna variante llega al 5\,\%, de modo que \textbf{M5 no se adopta}. Los números, eso sí, cuentan una historia con
+matices: el embedding aporta algo real aunque pequeño ($+$1.4\,\%); a solas pierde contra el TF-IDF (M5b, $-$2.2\,\%);
+y en el segmento frío M5a ya ni siquiera empeora, pues con la muestra corregida da 0.0144 frente a 0.0120 de M2,
+aunque ese segmento ahora lo resuelve M4. También se comprobó que añadir \texttt{x\_emb\_cos} a los archivos de
+características no altera M2, ya que queda fuera de las 44 columnas.
+
+\subsubsection{M6: BM25 frente al coseno TF-IDF}
+
+Para cerrar el estudio de la representación faltaba el método léxico fuerte, BM25 [34]. Se construyó la
+característica \texttt{x\_bm25} en paralelo exacto a \texttt{x\_texto\_cos} ($k_1=1.5$, $b=0.75$, sin ajustar), sin
+dependencias nuevas ni cómputo pesado. La Tabla~\ref{tab:tresvias} cierra el estudio comparando las tres
+representaciones como señal única dentro del modelo.
+
+\begin{table}[H]
+\centering
+\caption{Las tres representaciones de texto, como señal única del modelo, frente a M2 (C1--C4)}
+\label{tab:tresvias}
+\begin{tabular}{lccl}
+\toprule
+Representación & NDCG@10 & Diferencia vs M2 & Qué es \\
+\midrule
+Coseno TF-IDF (M2)    & 0.4973 & ---       & la que usa el modelo adoptado \\
+BM25 (M6b)            & 0.4942 & $-$0.0031 & mejor ponderación léxica \\
+Embedding denso (M5b) & 0.4861 & $-$0.0112 & similitud semántica \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Dentro del modelo, el coseno TF-IDF les gana a los dos. BM25 y el coseno TF-IDF correlacionan 0.961 (miden casi lo
+mismo), así que sumar BM25 (M6a) sube apenas 0.5\,\%. Ni M6a ni M6b se adoptan. La conclusión del estudio no es ``lo
+léxico gana'' sino que, de las tres representaciones probadas, el coseno TF-IDF ajustado al corpus es la mejor
+\emph{dentro del modelo} para esta nomenclatura administrativa, y además la más barata de calcular.
+
+\paragraph{Matiz: la similitud a solas.} Si en vez de meterla al modelo se ordena el catálogo \emph{solo} por cada
+similitud, el orden se invierte: BM25 a solas da 0.3466, por encima del coseno TF-IDF (0.3291) y del embedding
+(0.3221). Una característica puede ser mejor sola y peor en combinación, porque el GBDT la usa junto con las demás y
+lo que importa es su aporte \emph{marginal}; por eso la conclusión se precisa como ``mejor dentro del modelo'', no en
+abstracto.
+
+\subsubsection{M7: reordenamiento por diversidad con MMR}
+
+Toda la escalera compite por NDCG@10, pero el protocolo mide también la diversidad del top-10. MMR [35] reordena el
+top-50 de M2 maximizando $\lambda\cdot\text{relevancia}-(1-\lambda)\cdot\text{similitud con lo ya elegido}$ (coseno
+TF-IDF entre ítems). No se le aplica el criterio de $+5\,\%$ porque, por construcción, solo puede bajar el NDCG; se
+evalúa el canje (Tabla~\ref{tab:mmr}).
+
+\begin{table}[H]
+\centering
+\caption{Canje relevancia--diversidad de MMR al barrer $\lambda$ (C1--C4)}
+\label{tab:mmr}
+\begin{tabular}{cccccc}
+\toprule
+$\lambda$ & NDCG@10 & Relativa vs M2 & diversidad@10 & cobertura@10 & Caída $<$ 5\,\% \\
+\midrule
+1.0 & 0.4973 & $+$0.0\,\% & 0.516 & 0.857 & sí \\
+0.9 & 0.4983 & $+$0.2\,\% & 0.538 & 0.860 & sí \\
+0.8 & 0.4971 & $-$0.1\,\% & 0.563 & 0.860 & sí \\
+0.7 & 0.4925 & $-$1.0\,\% & 0.592 & 0.859 & sí \\
+0.5 & 0.4647 & $-$6.6\,\% & 0.664 & 0.844 & \textbf{no} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Con $\lambda=0.7$ la diversidad del top-10 sube de 0.516 a 0.592 (unos 15\,\% más de rubros distintos) cediendo
+1.0\,\% de NDCG@10. Con $\lambda=0.9$ el NDCG hasta sube un poco: reordenar puede acercar un positivo a una posición
+de menos descuento, así que el efecto no es monótono. La matriz de similitud de MMR es de 50$\times$50 (solo la
+cabeza de la lista), por lo que el costo es despreciable. MMR queda como capa opcional, porque cuánta diversidad
+introducir es una decisión de producto, no de calidad de ordenamiento.
+
+\subsection{Verificación de ausencia de fuga de información}
+
+Para descartar que el desempeño de M2 venga de una variable que encapsule la etiqueta (fuga) se hicieron tres
+pruebas pre-registradas.
+
+\begin{enumerate}[leftmargin=1.4cm]
+    \item \textbf{Etiquetas barajadas.} Se reentrena M2 barajando la etiqueta dentro de cada consulta [14]; si el
+    modelo siguiera rindiendo, estaría leyendo la etiqueta por una vía indebida. El modelo colapsa a 0.0057 de
+    NDCG@10 en C1--C4, el 1.1\,\% del valor real (0.4973).
+    \item \textbf{Una característica a la vez.} Se ordena solo por cada característica; únicamente
+    \texttt{x\_texto\_cos} supera el umbral de revisión de 0.30 (0.33), y es señal legítima calculada \emph{as-of},
+    no una filtración.
+    \item \textbf{Permutación por familia.} El orden de importancia al permutar familias coincide con el de la
+    ablación, sin sorpresas que delaten una variable fugada.
+\end{enumerate}
+
+Quedan dos matices que vale la pena decir con todas sus letras. El criterio literal (que el barajado quede dentro del
+intervalo del aleatorio en los cuatro cortes) falla en C3 y C4 por milésimas; la comparación que de verdad informa es
+contra M0, y ahí el barajado corregido queda $+$0.0020 [$+$0.0010, $+$0.0029] por encima de M0, apenas 0.002 de
+NDCG@10. Lo que ocurre es que, aun con las etiquetas barajadas, el modelo sigue captando la popularidad marginal de
+los ítems, que es casi lo que mide M0; no es fuga de la etiqueta. El segundo matiz: esta reejecución usa ya la muestra
+corregida, con la selección que no mira el futuro, y el barajado colapsa igual, de modo que la conclusión de ``no hay
+fuga'' nunca dependió de la fuga de selección.
+
+\subsection{Piloto de decisión diaria}
+
+El protocolo decide los lunes, y una pregunta natural es qué se pierde por no decidir todos los días. Con un lunes por
+semana se cubre el 67.2\,\% de las ofertas; con tres fechas de decisión, el 82.2\,\%. Para ver si además se pierde
+calidad, y no solo cobertura, se reevaluó el corte C1 con 39 fechas de decisión. El NDCG@10 de M2 es 0.4729 en los
+lunes y 0.4775 en las otras fechas. Dado que superponer intervalos individuales no sirve para contrastar equivalencia,
+se estimó la incertidumbre de la \textbf{diferencia} (bootstrap por proveedor): otras fechas $-$ lunes $=+$0.0045
+[$-$0.0061, $+$0.0160]. No se distingue de cero, pero como el intervalo llega a $\pm$0.016 tampoco demuestra una
+equivalencia estrecha, así que se presenta como descriptivo. En resumen, lo que la frecuencia semanal sacrifica es
+cobertura, no calidad, hasta donde se puede medir.
+
+\subsection{Servicio local de referencia}
+
+El servicio es una aplicación local en FastAPI que recibe una consulta y devuelve recomendaciones. Corre solo en
+\texttt{127.0.0.1} y no se publica, porque exponer recomendaciones por RUC queda fuera del alcance. Autentica por
+token, de modo que el actor se deriva del token y no de un RUC enviado en la petición, lo que cierra la vía de la
+vulnerabilidad de autorización a nivel de objeto (BOLA). Por dentro usa el mismo enrutador M2/M4 que se evaluó, lleva
+un registro de exposición de qué se sirvió y cuándo, ofrece \emph{onboarding} de la región y un tablero Streamlit. Una
+prueba automatizada verifica que servir reproduce el mismo \textbf{orden} que la evaluación; justo al escribir esa
+prueba apareció un defecto real: el servicio ordenaba con un \emph{sort} inestable que desempataba distinto que la
+evaluación. Se corrigió.
+
+El servicio se diseñó con la premisa de que, aunque hoy corre solo en \texttt{localhost}, debe poder exponerse sin
+reescribirse. Por eso incorpora controles de seguridad desde el inicio, documentados en un modelo de amenazas
+STRIDE (\emph{Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of privilege})
+centrado en el riesgo principal del dominio: la autorización a nivel de objeto (BOLA), es decir, que un proveedor
+consulte las recomendaciones, o el historial, de otro. La mitigación es derivar siempre el actor del token de sesión y
+nunca de un RUC recibido en la petición. La cadena de suministro se audita con un SBOM (\emph{Software Bill of
+Materials}) en formato CycloneDX de 112 paquetes, un escaneo de secretos sobre el repositorio y una política de
+respaldo. El registro de exposición, que anota qué ítems se sirvieron a qué consulta y cuándo, cumple una doble
+función: es la base de un futuro piloto con usuarios y deja una traza de auditoría de lo que el sistema recomendó.
+
+\subsection{Evaluación de la migración a la nube}
+
+Se evaluó migrar el pipeline a la nube contra cinco criterios pre-escritos; ninguno se cumple: la cadena completa
+toma unos 30 minutos, la capa bronze ocupa 1\,GB, la descarga de fuentes es mensual y manual, el servicio es local, y
+ninguna institución exige un entorno específico. Por tanto, el proyecto se mantiene en local, lo que además simplifica
+la reproducibilidad.
+
+% ══════════════════════════════════════════════════════════════════
+\section{Capítulo IV. Análisis y discusión de resultados}
+
+\subsection{La población evaluada}
+
+Todo lo que se reporta describe a los \textbf{proveedores participantes}: los que ofertaron a algún candidato de la
+fecha. En C1--C4 son 26\,000 consultas y 11\,499 proveedores únicos. Esta cifra no debe confundirse con los 136\,974
+RUC que aparecen en las fuentes: usar ese número como denominador mezclaría la población evaluable con la que no lo
+es. La Tabla~\ref{tab:poblacion} reporta el reparto por condición MYPE y por historial.
+
+\begin{table}[H]
+\centering
+\caption{Población de C1--C4 por segmento (M2 vs M1)}
+\label{tab:poblacion}
+\begin{tabular}{lccccc}
+\toprule
+Segmento & Consultas & Prov.\ únicos & M2 & M1 & M2$-$M1 \\
+\midrule
+MYPE: sin información & 16\,728 & 8\,136 & 0.4679 & 0.3903 & $+$0.0776 \\
+MYPE: acreditada & 7\,792 & 3\,170 & 0.5433 & 0.4542 & $+$0.0891 \\
+MYPE: no MYPE por ventas & 1\,480 & 336 & 0.5877 & 0.4832 & $+$0.1045 \\
+Con historial & 24\,149 & 10\,099 & 0.5345 & 0.4463 & $+$0.0882 \\
+Sin historial & 1\,851 & 1\,586 & 0.0120 & 0.0031 & $+$0.0090 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+El segmento que domina es ``sin información'' de MYPE (64\,\%): la mayoría de los participantes no tiene una
+acreditación REMYPE con fecha anterior al lunes (el ``no MYPE por ventas'' es una regla indirecta por monto, no una
+confirmación). Donde hay pocos datos es en el arranque en frío (7\,\%). Como el 53\,\% de los proveedores aporta una
+sola consulta, se reporta también el promedio dando igual peso a cada proveedor: por proveedor, M2 = 0.4746 y M1 =
+0.3976, y la ventaja de M2 se mantiene ($+$19.4\,\% frente a $+$19.9\,\% por consulta). La conclusión no depende del
+criterio de promedio.
+
+\subsection{Qué funciona y por qué}
+
+El resultado principal es que M2 supera a M1 en 20\,\% relativo en los cuatro cortes. La señal que más pesa es la
+similitud de texto entre el ítem y lo que el proveedor ya ofertó, que concentra el 57\,\% de la ganancia y, a solas,
+da 0.33 de NDCG@10; detrás van la geografía y la entidad. El dato encaja con el dominio: como las convocatorias son
+ítems nuevos, lo que mejor anticipa a cuál postula alguien es cuánto se parece a lo que ya hizo. De ahí que el
+filtrado colaborativo a nivel de ítem no sirva y que M3, que intenta aprender representaciones latentes, quede tan por
+debajo [11].
+
+Para distinguir ``mejores pesos'' de ``interacciones no lineales'' se ajustó una referencia lineal: una regresión
+logística sobre las 44 características. Llega a 0.4203, apenas por encima de M1 (0.4147), mientras que el GBDT (M2)
+llega a 0.4973. \textbf{La no linealidad aporta $\approx$0.077 de NDCG@10}, que es el grueso de la ventaja de M2: no se
+trata de pesar mejor las características, sino de modelar interacciones que un modelo lineal no alcanza a representar.
+
+El segundo resultado es el arranque en frío: M4 multiplica por siete el NDCG@10 de los proveedores sin historial, y
+el efecto es específico del modelo (le gana a la coincidencia simple con el intervalo por encima de cero), aunque se
+reporta como exploratorio por el supuesto temporal del padrón.
+
+\subsection{Análisis de errores reales}
+
+Siguiendo una regla determinista, que ordena las consultas por la diferencia NDCG@10(M2)$-$NDCG@10(M1) y toma los
+extremos, se inspeccionaron casos donde M2 mejora, empata o empeora respecto de M1 (Tabla~\ref{tab:errores}).
+
+\begin{table}[H]
+\centering
+\caption{Análisis de errores reales: posición de la oferta observada en M1 y M2}
+\label{tab:errores}
+\begin{tabular}{llccccc}
+\toprule
+Grupo & Corte & Hist. & Cand. & Pos.\ M1 & Pos.\ M2 & NDCG M1$\to$M2 \\
+\midrule
+M2 mejora & C4 & sí & 2626 & 20 & 1 & 0.00 $\to$ 1.00 \\
+M2 mejora & C1 & sí & 2087 & 13 & 1 & 0.00 $\to$ 1.00 \\
+M2 mejora & C2 & sí & 2193 & 34 & 1 & 0.00 $\to$ 1.00 \\
+M2 empeora & C4 & \textbf{no} & 2436 & 1 & 350 & 1.00 $\to$ 0.00 \\
+M2 empeora & C2 & sí & 2381 & 1 & 20 & 1.00 $\to$ 0.00 \\
+M2 empeora & C4 & sí & 1608 & 1 & 15 & 1.00 $\to$ 0.00 \\
+Empatan & C4 & sí & 2507 & 1 & 1 & 1.00 $\to$ 1.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cuando M2 mejora, sube la oferta observada de las posiciones 13--34 hasta la 1. Cuando empeora, M1 la tenía en la
+posición 1 y M2 la baja; el caso extremo, la posición 350, es un \emph{proveedor sin historial}, justo el que el
+enrutador debería mandar a M4 y no a M2. Hay que leer estas cifras con cuidado: por la etiqueta
+\emph{positive-unlabeled}, un NDCG de 1.00 con una sola oferta observada quiere decir ``puso arriba el único ítem que
+sabemos que ofertó'', no que haya acertado todo lo relevante.
+
+\subsection{Qué no funciona}
+
+M3 no logra con embeddings aprendidos lo que M2 consigue con características explícitas, y la densidad de 0.002\,\% es
+la causa más probable [3]. M5 aporta poco ($+$1.4\,\%) y a solas pierde contra el TF-IDF. M6 confirma que, dentro del
+modelo, BM25 no supera al coseno TF-IDF. M0 no se separa del azar. MMR es un caso aparte: no es que ``no funcione'',
+sino que abre otra dimensión, la de la diversidad por relevancia, y por eso queda como capa opcional.
+
+\subsection{La etiqueta \emph{positive-unlabeled} y la dirección del sesgo}
+
+La etiqueta es \emph{positive-unlabeled}: un 0 significa ``no se observó oferta'', no ``no interesaba''. A diferencia
+de lo que afirmaba una versión anterior de este trabajo, el sesgo del recall observado \textbf{no tiene una dirección
+fija}. Con etiquetas incompletas, un ítem relevante no observado que caiga dentro del top-$k$ puede subir el recall
+observado respecto del real (por ejemplo, de 1/2 a 2/3) o, si queda fuera del top-$k$, dejarlo por debajo (1/3). Por
+eso el valor absoluto de recall o NDCG no es una estimación insesgada del recall verdadero, y lo que se mide es el
+\emph{orden} entre las oportunidades observadas.
+
+\subsection{Comparación con los antecedentes}
+
+La Tabla~\ref{tab:antecedentes} compara explícitamente este trabajo con los dos antecedentes más cercanos.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Comparación crítica con los antecedentes más cercanos}
+\label{tab:antecedentes}
+\begin{tabular}{p{2.6cm}p{3.3cm}p{3.3cm}p{3.6cm}}
+\toprule
+Dimensión & García Rodríguez et al.\ [11] & Nai et al.\ [12] & Este trabajo \\
+\midrule
+Quién consulta & la licitación (busca empresas) & el analista (quejas) & el proveedor (busca convocatorias) \\
+Qué se ordena & proveedores candidatos & licitaciones/expedientes similares & convocatorias abiertas \\
+Etiqueta & participación/adjudicación & clasificación de quejas & ofertó (positive-unlabeled) \\
+Calendario & estático & estático & cortes rodantes + embargo (as-of) \\
+Métrica & acierto en top-5 (31.6\,\%) & clasificación / recuperación & NDCG@10 \\
+Texto & rasgos de la licitación & embeddings SBERT + coseno & TF-IDF (adoptado), BM25 y E5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+García Rodríguez et al.\ [11] construyeron un recomendador de licitantes para España (Random Forest sobre 102\,087
+licitaciones, 31.6\,\% de acierto en el top-5). Su perspectiva es la inversa de la nuestra: ellos buscan empresas
+para una licitación, nosotros convocatorias para una empresa. Nai et al.\ [12] usan embeddings SBERT sobre documentos
+de contratación italiana, dentro de un sistema que también clasifica quejas; es lo que motivó probar embeddings
+densos (M5), aunque nuestro resultado es un contraste con esa línea. En el Perú, CONOSCE publica datos abiertos desde
+2018 [1]; hasta donde se revisó, no hay un recomendador construido sobre esa fuente con un protocolo temporal como el
+de este trabajo.
+
+\subsection{Limitaciones}
+
+\begin{enumerate}[leftmargin=1.4cm]
+    \item \textbf{Evaluación \emph{offline}.} Todo es retrospectivo; el servicio local es una implementación de
+    referencia, no un piloto. No se afirman ahorro de tiempo ni efecto económico, porque no se midieron.
+    \item \textbf{Población.} Se evalúa a los proveedores participantes, no a las MYPE en general.
+    \item \textbf{Positive-unlabeled.} El valor absoluto de recall/NDCG no es una estimación insesgada.
+    \item \textbf{Arranque en frío exploratorio.} El resultado con padrón descansa en un supuesto temporal no
+    verificable en la fecha de decisión; la vía verificable es el \emph{onboarding}.
+    \item \textbf{Cobertura del padrón.} El 29.8\,\% de los proveedores sin historial queda sin región.
+    \item \textbf{Frecuencia semanal.} Decidir un día por semana deja fuera un tercio de las ofertas.
+    \item \textbf{Corte C5.} Solo 9 lunes con etiquetas incompletas; ningún valor absoluto suyo estima el sistema.
+    \item \textbf{Dependencia entre consultas.} Un proveedor aporta varios lunes; por eso la incertidumbre usa
+    \emph{bootstrap} por proveedor.
+\end{enumerate}
+
+\subsection{Amenazas a la validez}
+
+Vale la pena poner sobre la mesa qué podría invalidar las conclusiones. La \textbf{validez interna} depende de que no
+haya fuga del futuro, y ese riesgo se atacó por dos frentes, las reglas \emph{as-of} para las características y la
+corrección de la selección \emph{as-of} de la muestra, con la prueba de permutación de etiquetas como control: hace
+colapsar al modelo al 1\,\% de su valor. La \textbf{validez de constructo} tiene un límite claro, y es que el NDCG@10
+mide orden, no utilidad percibida; un buen orden no garantiza que el proveedor actúe, así que no se afirma nada sobre
+la conducta. La \textbf{validez externa} está acotada por los datos, peruanos y de un periodo concreto (2025--2026):
+la magnitud del efecto podría cambiar en otros países o años, aunque la estructura del problema (ítems efímeros, señal
+textual dominante) es general. Y la \textbf{validez de conclusión estadística} se cuida estimando la incertidumbre por
+\emph{bootstrap} sobre proveedores completos y corrigiendo por multiplicidad cuando un corte se mira más de una vez;
+con todo, los intervalos suponen que los proveedores evaluados representan bien a los participantes, lo que no es del
+todo exacto, pues se muestrean 500 activos por lunes.
+
+\subsection{Implicaciones prácticas para una MYPE}
+
+Traducido a la experiencia de un proveedor, un NDCG@10 de 0.4973 significa, de forma aproximada, que cuando hay una
+convocatoria a la que efectivamente ofertaría, el sistema tiende a colocarla en las primeras posiciones de una lista
+de diez, en lugar de dejarla perdida entre miles. Para una empresa con poco tiempo para revisar el catálogo, eso
+convierte una búsqueda manual inviable en una lista corta accionable. El modelo de arranque en frío extiende ese
+beneficio, con las reservas ya señaladas, a los proveedores que recién empiezan, apoyándose en su región. Hay que ser
+prudente con la promesa, eso sí: el trabajo no mide si el proveedor termina postulando más o ganando más contratos, y
+esas afirmaciones exigirían el piloto con usuarios del Capítulo~V. Lo que sí queda demostrado es que el ordenamiento,
+de forma consistente y sin fuga de información, es bastante mejor que la línea base y muy superior a un orden sin
+señal.
+
+\subsection{Decisiones transparentes}
+
+Varios modelos no cumplieron el criterio que se había escrito de antemano, y aun así se reportan: M3 ($-$44\,\%),
+M5a ($+$1.4\,\%), M5b ($-$2.2\,\%), M6a ($+$0.5\,\%), M6b ($-$0.6\,\%) y el criterio literal de la prueba de
+permutación. Ninguno de esos criterios se retocó al conocer los resultados. M4 pasó de rechazado a adoptado sin mover
+una coma de su criterio: lo que cambió fue la fuente de datos, al ampliar con el padrón la cobertura de región.
+Tampoco todo estuvo pre-registrado, y es justo admitirlo: la incorporación del padrón y el retiro de
+\texttt{f\_pop\_depto\_item} se decidieron después de ver resultados, y así quedan documentados.
+
+% ══════════════════════════════════════════════════════════════════
+\section{Capítulo V. Brechas de investigación y perspectivas futuras}
+
+El trabajo deja varias líneas abiertas, algunas necesarias para sostener afirmaciones que hoy quedan fuera del
+alcance y otras de mejora incremental.
+
+\begin{itemize}[leftmargin=1.4cm]
+    \item \textbf{Piloto con usuarios.} El registro de exposición ya guarda qué se sirvió y cuándo; falta un piloto
+    que mida si la recomendación cambia la conducta del proveedor (un efecto causal), que es lo único que sostendría
+    afirmaciones de ahorro de tiempo o de efecto económico. Es la brecha más importante entre un buen resultado
+    \emph{offline} y una herramienta útil.
+    \item \textbf{Región verificable en línea.} Consolidar el \emph{onboarding}, es decir, pedir la región al
+    proveedor al registrarse y con fecha, como fuente de arranque en frío, para que ese resultado deje de ser
+    exploratorio y descanse en un dato verificable en la fecha de decisión.
+    \item \textbf{Embeddings ajustados al dominio.} Un modelo de embeddings afinado a texto de contrataciones
+    peruanas probablemente rendiría más que el genérico; pero afinarlo con datos del propio proyecto abre la puerta a
+    la fuga de información, así que requiere un diseño cuidadoso de los cortes.
+    \item \textbf{\emph{Cross-encoder} de reordenamiento.} No se probó un reordenador que procese conjuntamente el
+    par proveedor$\times$ítem; sería más expresivo que las similitudes de un solo vector, a costa de una pasada del
+    modelo por cada par de la cabeza de la lista.
+    \item \textbf{Cobertura del arranque en frío.} Atender al 29.8\,\% de proveedores sin región (RUC sin ubigeo en
+    el padrón), por ejemplo cruzando otras fuentes públicas o pidiendo el dato en el \emph{onboarding}.
+    \item \textbf{Frecuencia de decisión.} Evaluar un \emph{decision time} más frecuente que el semanal para
+    recuperar las ofertas de ventana corta, midiendo el costo de cómputo adicional.
+    \item \textbf{Equidad entre regiones y sectores.} Estudiar si el recomendador favorece sistemáticamente a los
+    proveedores de Lima o de ciertos rubros, y si la capa de diversidad (MMR) ayuda a mitigarlo.
+\end{itemize}
+
+% ══════════════════════════════════════════════════════════════════
+\section{Conclusiones}
+\addcontentsline{toc}{section}{Conclusiones}
+
+\begin{enumerate}[leftmargin=1.4cm]
+    \item Se construyó un \emph{lakehouse} local con 12 fuentes públicas de CONOSCE, REMYPE y SUNAT, con trazabilidad
+    por fila (SHA-256), contratos de esquema y reglas \emph{as-of}, verificadas con pruebas de dbt y temporales.
+
+    \item Se definió, antes de correr ningún modelo, un protocolo temporal con cinco cortes rodantes, uno de
+    confirmación y un periodo de embargo, con criterios de promoción fijados de antemano. La selección de la muestra
+    de entrenamiento se corrigió para elegirse \emph{as-of} el límite de cada corte; la corrección mueve los
+    resultados en milésimas (0.5--1.5\,\% de actores, 0.8--1.9\,\% de pares, cero pares mal etiquetados) y no cambia
+    ninguna decisión de adopción.
+
+    \item M2 (LightGBM LambdaRank) alcanza un NDCG@10 de 0.4973 en C1--C4, un 20\,\% sobre la línea base de contenido,
+    y se adopta. La hipótesis principal (H1) se cumple. La no linealidad del GBDT aporta el grueso de esa ventaja
+    ($\approx$0.077 sobre una referencia lineal).
+
+    \item Las pruebas de fuga no muestran que M2 use información del futuro: con etiquetas barajadas cae al 1\,\% de
+    su valor. El criterio literal de esa prueba no se cumplió en dos cortes por milésimas y se reporta así.
+
+    \item Decidir solo los lunes pierde cobertura (67\,\%), pero la diferencia de calidad frente a otras fechas no es
+    distinguible de cero ($+$0.0045 [$-$0.0061, $+$0.0160]); se presenta como descriptivo.
+
+    \item El arranque en frío se atiende con M4 usando la región declarada. En C5 frío alcanza 0.0979 frente a 0.0142
+    de M2 ($+$0.0837 [$+$0.0560, $+$0.1146]), y la ventaja es específica del modelo (le gana a la coincidencia simple
+    con el intervalo por encima de cero). Se adopta, pero el resultado con padrón se reporta como \textbf{exploratorio}
+    por el supuesto temporal de la fuente; la vía verificable es el \emph{onboarding}.
+
+    \item El estudio de la representación del texto se cerró: dentro del modelo, el coseno TF-IDF (0.4973) le gana al
+    BM25 (0.4942) y al embedding denso (0.4861); ni M5 ni M6 se adoptan. A solas, en cambio, BM25 es la mejor
+    representación (0.3466), un matiz que se reporta por honestidad.
+
+    \item El reordenamiento MMR (M7) ofrece un canje favorable (con $\lambda=0.7$, $+$15\,\% de diversidad por
+    $-$1.0\,\% de NDCG@10); queda como capa opcional, a decisión de producto.
+
+    \item Se implementó un servicio local de referencia que reproduce la evaluación como flujo de consulta, con el
+    mismo orden que la evaluación (se corrigió un desempate inestable detectado al escribir su prueba). La evaluación
+    de la migración a la nube no justifica abandonar el entorno local.
+
+    \item Entre los modelos candidatos a adoptarse (M2 a M6) se adoptaron M2 y M4, y se rechazaron M3, M5 y M6, con
+    sus resultados negativos reportados sin maquillaje. La suite de pruebas cubre 91 casos.
+\end{enumerate}
+
+% ══════════════════════════════════════════════════════════════════
+\section{Recomendaciones}
+\addcontentsline{toc}{section}{Recomendaciones}
+
+\begin{itemize}[leftmargin=1.4cm]
+    \item Presentar el resultado de arranque en frío con padrón como exploratorio y, para producción, apoyarse en el
+    \emph{onboarding} (región declarada con fecha), que sí es verificable en la fecha de decisión.
+    \item Reportar siempre la diferencia absoluta junto a la relativa cuando la base es muy pequeña (como en el
+    arranque en frío, donde $+$589\,\% equivale a $+$0.0837 de NDCG@10).
+    \item Para una próxima característica de texto, pre-registrar un umbral acorde al tamaño esperado del cambio: el
+    umbral de 5\,\% se escribió para evaluar un modelo completo, no el aporte marginal de una sola columna.
+    \item Antes de exponer el servicio fuera de \texttt{localhost}, añadir verificación de identidad al emitir el
+    token, cifrado en tránsito (HTTPS) y límite de tasa.
+    \item Mantener la disciplina de pre-registro y de reportar resultados negativos en trabajos futuros: es lo que da
+    credibilidad a los positivos.
+\end{itemize}
+
+% ══════════════════════════════════════════════════════════════════
+\section{Referencias}
+\addcontentsline{toc}{section}{Referencias}
+
+\begin{enumerate}[leftmargin=1cm]
+    \item[{[1]}] Organismo Supervisor de las Contrataciones del Estado. \emph{CONOSCE: datos abiertos de las contrataciones del Estado}. \url{https://portal.osce.gob.pe/osce/}.
+
+    \item[{[2]}] Ministerio de Trabajo y Promoción del Empleo del Perú (MTPE). \emph{Registro Nacional de la Micro y Pequeña Empresa (REMYPE)}. \url{https://www2.trabajo.gob.pe/promocion-del-empleo-y-autoempleo/registro-nacional-de-la-micro-y-pequena-empresa-remype/}.
+
+    \item[{[3]}] Y.~Koren, R.~Bell y C.~Volinsky. Matrix Factorization Techniques for Recommender Systems. \emph{Computer}, 42(8):30--37, 2009. DOI: 10.1109/MC.2009.263.
+
+    \item[{[4]}] T.-Y.~Liu. Learning to Rank for Information Retrieval. \emph{Foundations and Trends in Information Retrieval}, 3(3):225--331, 2009. DOI: 10.1561/1500000016.
+
+    \item[{[5]}] C.~J.~C.~Burges. From RankNet to LambdaRank to LambdaMART: An Overview. Technical Report MSR-TR-2010-82, Microsoft Research, 2010.
+
+    \item[{[6]}] G.~Ke et al. LightGBM: A Highly Efficient Gradient Boosting Decision Tree. En \emph{Advances in Neural Information Processing Systems 30}, pp.~3146--3154, 2017.
+
+    \item[{[7]}] K.~J{\"a}rvelin y J.~Kek{\"a}l{\"a}inen. Cumulated Gain-Based Evaluation of IR Techniques. \emph{ACM Transactions on Information Systems}, 20(4):422--446, 2002. DOI: 10.1145/582415.582418.
+
+    \item[{[8]}] P.~G.~Campos, F.~Díez e I.~Cantador. Time-Aware Recommender Systems: A Comprehensive Survey. \emph{User Modeling and User-Adapted Interaction}, 24(1--2):67--119, 2014. DOI: 10.1007/s11257-012-9136-x.
+
+    \item[{[9]}] Y.~Hu, Y.~Koren y C.~Volinsky. Collaborative Filtering for Implicit Feedback Datasets. En \emph{IEEE International Conference on Data Mining}, pp.~263--272, 2008. DOI: 10.1109/ICDM.2008.22.
+
+    \item[{[10]}] S.~Rendle et al. BPR: Bayesian Personalized Ranking from Implicit Feedback. En \emph{Conference on Uncertainty in Artificial Intelligence}, pp.~452--461, 2009.
+
+    \item[{[11]}] M.~J.~García Rodríguez et al. Bidders Recommender for Public Procurement Auctions Using Machine Learning. \emph{Complexity}, 2020:1--20, 2020. DOI: 10.1155/2020/8858258.
+
+    \item[{[12]}] R.~Nai, R.~Meo, G.~Morina y P.~Pasteris. Public Tenders, Complaints, Machine Learning and Recommender Systems. \emph{Computer Law \& Security Review}, 51:105887, 2023. DOI: 10.1016/j.clsr.2023.105887.
+
+    \item[{[13]}] OECD. \emph{Government at a Glance 2025: Size of Public Procurement}. \url{https://www.oecd.org/en/publications/government-at-a-glance-2025_0efd0bcd-en.html}.
+
+    \item[{[14]}] M.~Ojala y G.~C.~Garriga. Permutation Tests for Studying Classifier Performance. \emph{Journal of Machine Learning Research}, 11:1833--1863, 2010.
+
+    \item[{[15]}] A.~I.~Schein et al. Methods and Metrics for Cold-Start Recommendations. En \emph{ACM SIGIR}, pp.~253--260, 2002. DOI: 10.1145/564376.564421.
+
+    \item[{[16]}] dbt Labs. \emph{dbt: The Data Build Tool}. \url{https://docs.getdbt.com/}.
+
+    \item[{[17]}] Superintendencia Nacional de Aduanas y de Administración Tributaria (SUNAT). \emph{Padrón Reducido del RUC}. \url{https://orientacion.sunat.gob.pe/padron-reducido-del-ruc-para-descarga}.
+
+    \item[{[18]}] L.~Wang et al. Text Embeddings by Weakly-Supervised Contrastive Pre-training. arXiv:2212.03533, 2022.
+
+    \item[{[19]}] N.~Reimers e I.~Gurevych. Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks. En \emph{EMNLP-IJCNLP}, pp.~3982--3992, 2019. DOI: 10.18653/v1/D19-1410.
+
+    \item[{[20]}] F.~Ricci, L.~Rokach, B.~Shapira y P.~B.~Kantor (eds.). \emph{Recommender Systems Handbook}. Springer, 2011. DOI: 10.1007/978-0-387-85820-3.
+
+    \item[{[21]}] G.~Salton y C.~Buckley. Term-Weighting Approaches in Automatic Text Retrieval. \emph{Information Processing \& Management}, 24(5):513--523, 1988. DOI: 10.1016/0306-4573(88)90021-0.
+
+    \item[{[22]}] J.~H.~Friedman. Greedy Function Approximation: A Gradient Boosting Machine. \emph{The Annals of Statistics}, 29(5):1189--1232, 2001.
+
+    \item[{[23]}] X.~Yi et al. Sampling-Bias-Corrected Neural Modeling for Large Corpus Item Recommendations. En \emph{ACM RecSys}, pp.~269--277, 2019. DOI: 10.1145/3298689.3346996.
+
+    \item[{[24]}] J.~Devlin, M.-W.~Chang, K.~Lee y K.~Toutanova. BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding. En \emph{NAACL-HLT}, pp.~4171--4186, 2019.
+
+    \item[{[25]}] K.~Ethayarajh. How Contextual are Contextualized Word Representations? En \emph{EMNLP-IJCNLP}, pp.~55--65, 2019. DOI: 10.18653/v1/D19-1006.
+
+    \item[{[26]}] B.~A.~Nosek et al. The Preregistration Revolution. \emph{PNAS}, 115(11):2600--2606, 2018. DOI: 10.1073/pnas.1708274114.
+
+    \item[{[27]}] B.~Efron y R.~J.~Tibshirani. \emph{An Introduction to the Bootstrap}. Chapman \& Hall/CRC, 1993.
+
+    \item[{[28]}] M.~Armbrust, A.~Ghodsi, R.~Xin y M.~Zaharia. Lakehouse: A New Generation of Open Platforms. En \emph{CIDR}, 2021.
+
+    \item[{[29]}] M.~Karimi, D.~Jannach y M.~Jugovac. News Recommender Systems --- Survey and Roads Ahead. \emph{Information Processing \& Management}, 54(6):1203--1227, 2018. DOI: 10.1016/j.ipm.2018.04.008.
+
+    \item[{[30]}] K.~Kenthapadi, B.~Le y G.~Venkataraman. Personalized Job Recommendation System at LinkedIn. En \emph{ACM RecSys}, pp.~346--347, 2017. DOI: 10.1145/3109859.3109921.
+
+    \item[{[31]}] M.~F.~Dacrema, P.~Cremonesi y D.~Jannach. Are We Really Making Much Progress? A Worrying Analysis of Recent Neural Recommendation Approaches. En \emph{ACM RecSys}, pp.~101--109, 2019. DOI: 10.1145/3298689.3347058.
+
+    \item[{[32]}] M.~H.~Park, J.~H.~Hong y S.~B.~Cho. Location-Based Recommendation System Using Bayesian User's Preference Model in Mobile Devices. En \emph{Ubiquitous Intelligence and Computing}, LNCS 4611, pp.~1130--1139, 2007. DOI: 10.1007/978-3-540-73549-6\_110.
+
+    \item[{[33]}] J.~Lin, R.~Nogueira y A.~Yates. Pretrained Transformers for Text Ranking: BERT and Beyond. \emph{Synthesis Lectures on Human Language Technologies}, 14(4):1--325, 2021. DOI: 10.2200/S01123ED1V01Y202108HLT053.
+
+    \item[{[34]}] S.~Robertson y H.~Zaragoza. The Probabilistic Relevance Framework: BM25 and Beyond. \emph{Foundations and Trends in Information Retrieval}, 3(4):333--389, 2009. DOI: 10.1561/1500000019.
+
+    \item[{[35]}] J.~Carbonell y J.~Goldstein. The Use of MMR, Diversity-Based Reranking for Reordering Documents and Producing Summaries. En \emph{ACM SIGIR}, pp.~335--336, 1998. DOI: 10.1145/290941.291025.
+\end{enumerate}
+
+% ══════════════════════════════════════════════════════════════════
+\section{Anexos}
+\addcontentsline{toc}{section}{Anexos}
+
+\subsection*{Anexo A. Catálogo completo de características}
+\addcontentsline{toc}{subsection}{Anexo A. Catálogo completo de características}
+
+La Tabla~\ref{tab:catalogo} lista las 44 características del modelo M2 con su definición. Todas se calculan
+\emph{as-of} el lunes de la consulta; la notación $\ln(1+x)$ indica la transformación logarítmica aplicada a los
+conteos para amortiguar las colas.
+
+\begin{small}
+\begin{longtable}{p{3.6cm}p{2cm}p{7.6cm}}
+\caption{Catálogo de las 44 características de M2}\label{tab:catalogo}\\
+\toprule
+Característica & Familia & Definición \\
+\midrule
+\endfirsthead
+\multicolumn{3}{l}{\emph{(Tabla \ref{tab:catalogo}, continuación)}}\\
+\toprule
+Característica & Familia & Definición \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\texttt{p\_log\_ofertas} & actividad & $\ln(1+\text{n.º de ofertas del proveedor})$ \\
+\texttt{p\_log\_ofertas\_365} & actividad & $\ln(1+\text{ofertas en los últimos 365 días})$ \\
+\texttt{p\_log\_ganadas} & actividad & $\ln(1+\text{n.º de procesos ganados})$ \\
+\texttt{p\_tasa\_exito} & actividad & ganadas / ofertas (si tiene ofertas) \\
+\texttt{p\_log\_dias\_ultima} & actividad & $\ln(1+\text{días desde la última oferta})$ \\
+\texttt{p\_log\_antiguedad} & actividad & $\ln(1+\text{antigüedad del proveedor en días})$ \\
+\texttt{p\_log\_n\_cubso} & actividad & $\ln(1+\text{n.º de CUBSO distintos ofertados})$ \\
+\texttt{p\_log\_n\_entidades} & actividad & $\ln(1+\text{n.º de entidades distintas})$ \\
+\texttt{p\_n\_departamentos} & actividad & n.º de departamentos en los que ha ofertado \\
+\texttt{p\_frac\_bienes} & actividad & fracción de sus ofertas que son de bienes \\
+\texttt{p\_con\_historial} & actividad & indicador: el proveedor tiene historial (1) o no (0) \\
+\texttt{i\_bien} & ítem & indicador: el objeto del ítem es un bien \\
+\texttt{i\_reconvocatoria} & ítem & indicador: n.º de convocatoria $>$ 1 \\
+\texttt{i\_dias\_restantes} & ítem & días entre el cierre del ítem y el lunes de la consulta \\
+\texttt{i\_dias\_visible} & ítem & días que el ítem lleva visible al lunes \\
+\texttt{i\_familia} & ítem & familia de proceso (categórica: 8 clases) \\
+\texttt{i\_grupo\_ofertas\_item} & ítem & ofertas por ítem del grupo (competencia del rubro) \\
+\texttt{i\_grupo\_proveedores} & ítem & $\ln(1+\text{proveedores activos en el grupo})$ \\
+\texttt{i\_entidad\_ofertas\_item} & ítem & ofertas por ítem de la entidad (competencia) \\
+\texttt{x\_cubso\_n} & rubro & $\ln(1+\text{ofertas del proveedor al mismo CUBSO})$ \\
+\texttt{x\_cubso\_365} & rubro & igual, en los últimos 365 días \\
+\texttt{x\_grupo\_n} & rubro & $\ln(1+\text{ofertas al mismo grupo de rubro})$ \\
+\texttt{x\_grupo\_365} & rubro & igual, en los últimos 365 días \\
+\texttt{x\_grupo\_share} & rubro & fracción de las ofertas del proveedor que son del grupo \\
+\texttt{x\_grupo\_ganadas} & rubro & $\ln(1+\text{procesos ganados en el grupo})$ \\
+\texttt{x\_grupo\_dias} & rubro & días desde la última oferta al grupo \\
+\texttt{x\_entidad\_n} & entidad & $\ln(1+\text{ofertas a la misma entidad})$ \\
+\texttt{x\_entidad\_365} & entidad & igual, en los últimos 365 días \\
+\texttt{x\_entidad\_ganadas} & entidad & $\ln(1+\text{ganados a la entidad})$ \\
+\texttt{x\_entidad\_dias} & entidad & días desde la última oferta a la entidad \\
+\texttt{x\_depto\_share} & geografía & fracción de ofertas en el departamento del ítem \\
+\texttt{x\_prov\_share} & geografía & fracción de ofertas en la provincia del ítem \\
+\texttt{x\_depto\_principal} & geografía & indicador: el ítem está en el departamento principal del proveedor \\
+\texttt{i\_lima} & geografía & indicador: el ítem está en Lima o Callao \\
+\texttt{i\_log\_monto} & monto & $\ln(\text{monto referencial del ítem})$ \\
+\texttt{x\_monto\_dif} & monto & $\ln(\text{monto})$ menos la mediana logarítmica del proveedor \\
+\texttt{x\_monto\_en\_rango} & monto & indicador: el monto cae entre los percentiles 10 y 90 del proveedor \\
+\texttt{p\_monto\_mediana} & monto & mediana logarítmica de los montos del proveedor \\
+\texttt{p\_mype\_acreditada} & mype & indicador: acreditación MYPE vigente \emph{as-of} \\
+\texttt{p\_mype\_condicion} & mype & condición (micro = 1, pequeña = 2, otro = 0) \\
+\texttt{p\_no\_mype\_ventas} & mype & indicador: no MYPE por nivel de ventas \\
+\texttt{m0\_pop} & popularidad & $\ln(1+\text{popularidad segmentada por departamento, M0})$ \\
+\texttt{pop\_global} & popularidad & $\ln(1+\text{popularidad global del grupo del ítem})$ \\
+\texttt{x\_texto\_cos} & texto & similitud coseno TF-IDF ítem--perfil del proveedor \\
+\end{longtable}
+\end{small}
+
+\subsection*{Anexo B. Entorno y reproducibilidad}
+\addcontentsline{toc}{subsection}{Anexo B. Entorno y reproducibilidad}
+
+La corrida corregida se ejecutó con Python 3.10.11, DuckDB 1.5.6, LightGBM 4.6.0 y scikit-learn 1.7.1. Cada corrida
+de la capa gold deja un \texttt{run\_id} que enlaza el \emph{commit} del código, los hashes SHA-256 de las entradas
+y las semillas aleatorias usadas. El \emph{bootstrap} usa semillas fijas, de modo que los intervalos son
+reproducibles. La evidencia completa (huellas de la corrida, métricas pareadas por consulta con identificadores
+protegidos mediante RUC hasheados, y el registro de la corrida del servicio) acompaña a este informe en la carpeta
+\texttt{docs/correccion/} del repositorio:
+
+\begin{itemize}[leftmargin=1.4cm]
+    \item \texttt{medicion\_fuga\_muestreo.md} --- medición de la fuga por selección (actores y pares por corte).
+    \item \texttt{resultados\_corregidos.md} --- cifras corregidas frente a las históricas.
+    \item \texttt{poblacion\_y\_etiqueta.md} --- población evaluada, segmentos y sesgo de la etiqueta.
+    \item \texttt{arranque\_frio\_cronologia.md} --- cronología de C5, líneas base y procedencia de la región.
+    \item \texttt{correspondencia\_codigo.md} --- fórmulas frente al código, referencia lineal, ejemplo a mano.
+    \item \texttt{incertidumbre\_errores\_antecedentes.md} --- permutación, piloto diario y análisis de errores.
+    \item \texttt{reproducibilidad.md}, \texttt{huellas\_corrida.json},
+    \texttt{metricas\_por\_consulta\_protegidas.csv}, \texttt{registro\_corrida\_servicio.json}.
+    \item \texttt{respuesta\_observaciones.md} --- respuesta punto por punto al dictamen.
+\end{itemize}
+
+\subsection*{Anexo C. Índice de decisiones de arquitectura (ADR)}
+\addcontentsline{toc}{subsection}{Anexo C. Índice de decisiones de arquitectura (ADR)}
+
+Cada decisión relevante del proyecto quedó registrada en un ADR guardado en el control de versiones antes de
+ejecutar el experimento correspondiente, lo que materializa el pre-registro. Entre ellos: el protocolo temporal y
+los cortes; las reglas de atribución v1/v2; el conjunto de características de M2; los criterios de promoción de M3,
+M5, M6 y M7; el corte de confirmación C5 y la corrección por multiplicidad; la incorporación del padrón del RUC para
+el arranque en frío; y la corrección de la selección \emph{as-of} de la muestra de entrenamiento señalada por el
+dictamen. Los ADR permiten distinguir lo que estaba previsto de antemano de lo que se decidió después de ver
+resultados (la incorporación del padrón y el retiro de una característica del arranque en frío), que se documenta
+explícitamente como tal.
+
+\subsection*{Anexo D. Glosario de términos del dominio}
+\addcontentsline{toc}{subsection}{Anexo D. Glosario de términos del dominio}
+
+\begin{longtable}{p{3.4cm}p{10.6cm}}
+\toprule
+Término & Significado \\
+\midrule
+Candidato & Ítem (convocatoria) abierto en una fecha de decisión, que el sistema debe ordenar para un proveedor. \\
+Consulta & Par (proveedor, fecha de decisión); es la unidad de evaluación del NDCG@10. \\
+Convocatoria / ítem & Procedimiento de selección publicado por una entidad para contratar un bien o servicio. \\
+Corte (\emph{split}) & Bloque de 13 lunes consecutivos usado como validación, prueba o confirmación. \\
+CUBSO & Código del Catálogo Único de Bienes, Servicios y Obras; clasifica el objeto del ítem. \\
+Embargo & Periodo reciente (desde 2026-06-01) cuyas etiquetas están incompletas y no se usan para prueba absoluta. \\
+Grupo de rubro & Agrupación de códigos CUBSO afines, usada para las afinidades de rubro. \\
+Ítem frío & Convocatoria sin interacciones previas; en este dominio, todas lo son. \\
+Perfil & Representación \emph{as-of} del proveedor (historial, afinidades, condición MYPE) en una fecha. \\
+Proveedor frío & Proveedor sin historial de postulaciones en la fecha de decisión. \\
+Regla de atribución & Cómo se cuentan las ofertas al perfil: directa (v1, peso 1.0) o en consorcio (v2, peso 0.5). \\
+Ubigeo & Código de ubicación geográfica del Perú; de sus dos primeros dígitos se deriva el departamento. \\
+\bottomrule
+\end{longtable}
+
+\subsection*{Anexo E. Resumen de la respuesta al dictamen}
+\addcontentsline{toc}{subsection}{Anexo E. Resumen de la respuesta al dictamen}
+
+La Tabla~\ref{tab:dictamen} resume los siete puntos del dictamen técnico y dónde se atiende cada uno en este informe.
+La respuesta punto por punto, con su evidencia, está en \texttt{docs/correccion/respuesta\_observaciones.md}.
+
+\begin{small}
+\begin{longtable}{p{0.5cm}p{6.8cm}p{6.5cm}}
+\caption{Puntos del dictamen y su atención en este informe}\label{tab:dictamen}\\
+\toprule
+N.º & Observación & Dónde se atiende \\
+\midrule
+\endfirsthead
+\toprule
+N.º & Observación & Dónde se atiende \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+1 & Fuga por selección de la muestra de entrenamiento & Cap. III, ``La selección de la muestra debe ser as-of el corte''; reentrenamiento de toda la escalera. \\
+2 & Actualizar los resultados tras la corrección & Todas las tablas de la escalera (Tablas~\ref{tab:escalera}--\ref{tab:mmr}) con cifras corregidas. \\
+3 & Encuadre de la población y sesgo de la etiqueta & Cap. I (población participante) y Cap. IV, ``La población evaluada'' y ``La etiqueta positive-unlabeled''. \\
+4 & Carácter exploratorio del arranque en frío y líneas base & Cap. III, M4 (Tablas~\ref{tab:m4vsm2} y \ref{tab:frio_baselines}); se reporta como exploratorio. \\
+5 & Correspondencia entre fórmulas y código & Cap. II (TF-IDF real, atribución 1.0/0.5) y Cap. IV (referencia lineal, no linealidad). \\
+6 & Incertidumbre, errores y antecedentes & Cap. III (permutación, piloto diario con IC) y Cap. IV (análisis de errores, Tabla~\ref{tab:antecedentes}). \\
+7 & Correctitud del software y reproducibilidad & Cap. III (servicio, desempate corregido, 91 pruebas) y Anexo B. \\
+\end{longtable}
+\end{small}
+
+% ══════════════════════════════════════════════════════════════════
+\end{document}

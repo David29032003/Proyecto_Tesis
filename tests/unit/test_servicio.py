@@ -199,3 +199,36 @@ def test_la_region_declarada_no_puede_mirar_el_futuro():
     f.region_declarada(actor, "AREQUIPA", t - dt.timedelta(days=1))  # declarada el dia antes: si cuenta
     despues = f.agregar(df[df["actor_id"] == actor], t)["f_depto_declarado"].to_numpy()
     assert not np.array_equal(antes, despues) or np.all(np.isnan(antes))
+
+
+@pytest.mark.skipif(not _hay_m4(), reason="falta M4 (make frio)")
+def test_servir_da_el_mismo_ORDEN_que_la_evaluacion():
+    # distinto de igualdad de puntajes: aunque la API redondea el puntaje a 4 decimales, el ORDEN servido debe ser
+    # el mismo que el de la evaluacion, que ordena por el puntaje sin redondear y desempata por orden de candidato
+    # (dictamen E3 punto 7). Si el redondeo o un empate reordenaran, este test lo detecta.
+    import datetime as dt
+
+    import lightgbm as lgb
+    import numpy as np
+    import frio as fri
+    import protocolo
+    from servicio.recomendador import Recomendador
+    r = Recomendador()
+    lunes = r.lunes_disponibles()[0]
+    corte = protocolo.corte_de(dt.date.fromisoformat(lunes))
+    df = r._features_lunes(lunes)
+    actores = df["actor_id"].unique()
+    m2 = lgb.Booster(model_file=os.path.join(r.dir_m2, f"modelo_{corte}.txt"))
+    m4 = lgb.Booster(model_file=os.path.join(r.dir_m4, f"modelo_m4_{corte}.txt"))
+    esperado = fri.puntaje(m4, m2, df, r.frio())
+    revisados = 0
+    for actor in actores[:50]:
+        m = (df["actor_id"] == actor).to_numpy()
+        items = df.loc[m, "item_key"].to_numpy()
+        s = esperado[m]
+        # orden de evaluacion: estable, desempata por el orden de candidato (item_key del archivo de features)
+        orden_eval = items[np.argsort(-s, kind="stable")][:10].tolist()
+        orden_servido = [x["item_key"] for x in r.recomendar(actor, lunes, n=10)["recomendaciones"]]
+        assert orden_servido == orden_eval, f"orden distinto para {actor}"
+        revisados += 1
+    assert revisados > 0

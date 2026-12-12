@@ -59,6 +59,31 @@ def test_lunes_incompleto_falla():
         ev.metricas_lunes(df, np.zeros(3))
 
 
+# ---- contrato de la rejilla (qi, ci): el conteo no basta (dictamen E3 punto 7)
+
+def test_filas_duplicadas_fallan_aunque_el_conteo_cuadre():
+    # 2x2 que repite la celda (0,1) y omite (1,0): conserva 4 filas pero no es la rejilla
+    df = lunes_de_juguete([[1, 0], [0, 1]])
+    df.loc[2, ["qi", "ci"]] = [0, 1]   # la fila (1,0) pasa a ser otra (0,1)
+    with pytest.raises(ValueError):
+        ev.metricas_lunes(df, np.zeros(4))
+
+
+def test_filas_permutadas_fallan():
+    # el mismo lunes pero con dos filas intercambiadas: el reshape asignaria el puntaje al candidato equivocado
+    df = lunes_de_juguete([[1, 0], [0, 1]])
+    df.iloc[[1, 2]] = df.iloc[[2, 1]].values
+    with pytest.raises(ValueError):
+        ev.metricas_lunes(df, np.zeros(4))
+
+
+def test_consulta_sin_positivos_da_ndcg_cero():
+    # una consulta sin ningun positivo: ndcg y recall definidos en 0, sin dividir por cero
+    df = lunes_de_juguete([[0, 0, 0]])
+    m, _ = ev.metricas_lunes(df, np.array([3.0, 2, 1]))
+    assert m["ndcg@10"].iloc[0] == 0.0 and m["recall@10"].iloc[0] == 0.0 and m["hitrate@10"].iloc[0] == 0.0
+
+
 def test_gini():
     assert ev.gini([1, 1, 1, 1]) == pytest.approx(0.0)
     assert ev.gini([0, 0, 0, 10]) == pytest.approx(0.75)

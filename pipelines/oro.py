@@ -47,6 +47,9 @@ def conectar(silver, memoria="4GB"):
             con.execute(f"create table {t} as select * from read_parquet('{ruta}')")
     with open(os.path.join(RAIZ, "pipelines", "asof.sql"), encoding="utf-8") as f:
         con.execute(f.read())
+    # seleccion de la muestra de entrenamiento as-of el corte (ADR-010, dictamen E3 punto 1): activos_asof/etiquetas_asof
+    with open(os.path.join(RAIZ, "pipelines", "asof_muestreo.sql"), encoding="utf-8") as f:
+        con.execute(f.read())
     return con
 
 
@@ -139,7 +142,9 @@ def items_versionados(silver):
 
 def lunes_de_consultas():
     # fecha de decision -> rol -> corte. el piloto diario repite los lunes de C1 con su rol propio, para que todas
-    # sus fechas queden en una sola carpeta de features (ADR-011)
+    # sus fechas queden en una sola carpeta de features (ADR-011).
+    # entrenamiento es por corte (dictamen E3 punto 1): la muestra se elige as-of el limite del corte, asi que un
+    # mismo lunes puede entrenar varios cortes con muestras distintas. su valor es la lista de cortes, no un corte.
     roles = {}
     for t in protocolo.lunes_evaluados():
         roles.setdefault(t, {})["evaluacion"] = protocolo.corte_de(t)
@@ -147,8 +152,9 @@ def lunes_de_consultas():
         roles.setdefault(t, {})["confirmacion"] = protocolo.corte_de(t)
     for t in protocolo.fechas_piloto():
         roles.setdefault(t, {})["diario"] = protocolo.CORTE_PILOTO
-    for t in protocolo.lunes_entrenamiento_todos():
-        roles.setdefault(t, {})["entrenamiento"] = None
+    for corte in list(protocolo.CORTES) + list(protocolo.CONFIRMACION):
+        for t in protocolo.lunes_de_entrenamiento(corte):
+            roles.setdefault(t, {}).setdefault("entrenamiento", []).append(corte)
     return dict(sorted(roles.items()))
 
 
@@ -183,17 +189,30 @@ def consultas_y_perfiles(con):
         n_cand = con.execute("select count(*) from items_abiertos($t)", p).fetchone()[0]
         con.execute("""insert into impedidos select $t, count(*), count(*) filter (where actor_id in (select actor_id from impedido))
                        from activos""", p)
-        for rol, corte in sorted(roles.items()):
-            sal = "|e" if rol == "entrenamiento" else ""
-            n = protocolo.CONSULTAS_ENTRENAMIENTO if rol == "entrenamiento" else protocolo.CONSULTAS_EVALUACION
+        # evaluacion, confirmacion y diario: poblacion de verdad (quien oferto), top-500 de activos (todas las ofertas)
+        for rol, corte in sorted((r, c) for r, c in roles.items() if r != "entrenamiento"):
             con.execute(f"""
                 insert into q
                 select $rol || '|' || actor_id || '|' || $t, actor_id || '|' || $t, $rol, actor_id, $t, $corte, orden,
                     (select count(*) from activos), $n_cand, n_positivos, n_ganados
-                from (select *, row_number() over (order by md5(actor_id || '|' || $t || '{sal}')) as orden
+                from (select *, row_number() over (order by md5(actor_id || '|' || $t)) as orden
                       from activos where actor_id not in (select actor_id from impedido))
-                where orden <= {n}""",
+                where orden <= {protocolo.CONSULTAS_EVALUACION}""",
                         {**p, "rol": rol, "corte": corte, "n_cand": n_cand})
+        # entrenamiento: una muestra por corte, elegida as-of el limite del corte (dictamen E3 punto 1). no puede
+        # mirar ofertas conocidas despues de c. la consulta_key lleva el corte para seguir siendo unica.
+        for c in roles.get("entrenamiento", []):
+            con.execute("create or replace temp table aa as select * from activos_asof($t, $cdate)",
+                        {**p, "cdate": protocolo.inicio_de(c)})
+            con.execute(f"""
+                insert into q
+                select 'entrenamiento|' || $corte || '|' || actor_id || '|' || $t, actor_id || '|' || $t,
+                    'entrenamiento', actor_id, $t, $corte, orden,
+                    (select count(*) from aa), $n_cand, n_positivos, n_ganados
+                from (select *, row_number() over (order by md5(actor_id || '|' || $t || '|e')) as orden
+                      from aa where actor_id not in (select actor_id from impedido))
+                where orden <= {protocolo.CONSULTAS_ENTRENAMIENTO}""",
+                        {**p, "corte": c, "n_cand": n_cand})
         con.execute("create or replace temp table s as select distinct actor_id from q where lunes = $t", p)
         con.execute("""
             insert into e
