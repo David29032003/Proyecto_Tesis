@@ -20,6 +20,7 @@ __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
 .venv/
+*.egg-info/
 
 # archivos temporales de office
 ~$*

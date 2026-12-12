@@ -1,6 +1,6 @@
 # Fase 0: resumen
 
-Fecha de cierre: 2026-10-18. Sigue el orden que propuso el asesor a partir del informe de auditoría (`docs/referencias/Informe_Auditoria_Consolidado_Recomendador_MYPE_Peru.pdf`).
+Fecha de cierre: 2026-10-18. Sigue el orden que propuso el asesor a partir del informe de auditoría.
 
 ## 1. Snapshots archivados
 
