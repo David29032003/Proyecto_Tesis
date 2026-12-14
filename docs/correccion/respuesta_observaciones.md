@@ -85,7 +85,7 @@ identificadores publicados están seudonimizados por HMAC-SHA-256 con una clave 
 
 | Ficha | P | Estado | Qué se hizo | Evidencia verificable |
 |---|---|---|---|---|
-| **H1** Corrida vinculada a un commit; paquete | P0 | **Pendiente (autor)** | Hecho: comando único `make reproducir-cuadro7` y manifiesto único con huellas. **Pendiente:** etiquetar la corrida (`tag bachiller-final`), publicar el paquete con identificador persistente (Zenodo/DOI o release) y versionar la fuente LaTeX en el repo. | `make reproducir-cuadro7`, `manifest.json`, `huellas_evaluacion.csv`. |
+| **H1** Corrida vinculada a un commit; paquete | P0 | **Cerrada** | Comando único `make reproducir-cuadro7` y manifiesto único con huellas; corrida etiquetada (`tag bachiller-final-v1`, commit `d03255a`) y publicada como GitHub Release con identificador persistente; fuente LaTeX versionada en el repo. También se archivó en Zenodo (DOI `10.5281/zenodo.25175705`), pero el DOI aún no propaga en `doi.org`/DataCite al momento de esta entrega, así que no se cita en el cuerpo del informe hasta confirmarlo. | Release `github.com/David29032003/Proyecto_Tesis/releases/tag/bachiller-final-v1`; `manifest.json`, `huellas_evaluacion.csv`. |
 | **H2** Respuesta que excede la evidencia | P1 | **Cerrada** | Este documento, reescrito una fila por ficha, cerrando solo lo verificable por un tercero. | Este archivo. |
 
 ## Bloque I — Redacción y edición
@@ -99,7 +99,6 @@ identificadores publicados están seudonimizados por HMAC-SHA-256 con una clave 
 ## Resumen honesto
 
 De las 33 fichas del dictamen: **cerradas** (verificables por un tercero) todas las de código y evidencia y los textos
-de fondo (A1–A3, B1–B3, C2, C3, D1, D3, D4, E1–E6, F1–F3, F5, G1–G5, H2); **parciales** C1 (falta decidir el título),
-D2 (faltan comparadores por consulta en C5), F4 (faltan Scopus/WoS/IEEE) y Bloque I (edición una a una); y
-**pendiente del autor** H1 (tag, DOI/Zenodo y versionar el LaTeX). Ninguna corrección altera una decisión de adopción
-ni una conclusión del trabajo.
+de fondo (A1–A3, B1–B3, C2, C3, D1, D3, D4, E1–E6, F1–F3, F5, G1–G5, H1, H2); **parciales** C1 (falta decidir el
+título), D2 (faltan comparadores por consulta en C5), F4 (faltan Scopus/WoS/IEEE) y Bloque I (edición una a una).
+Ninguna corrección altera una decisión de adopción ni una conclusión del trabajo.
