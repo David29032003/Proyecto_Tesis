@@ -1,93 +1,75 @@
-# Punto 1 del dictamen: medición de la fuga por selección de la muestra
+# Medición de la fuga por selección de la muestra de entrenamiento (dictamen A3)
 
-Fecha: 2026-12-04. Mide, en los datos reales, cuánto cambia la muestra de **entrenamiento** cuando se
-selecciona *as-of* el límite del corte en lugar de con todas las ofertas. Es la evidencia que pide el dictamen
-("en los datos reales, cuenta por corte cuántos actores y pares se incorporan, se pierden o cambian de etiqueta").
+Mide, en los datos reales y de forma **reproducible**, cuánto cambia la muestra de **entrenamiento** cuando se
+selecciona *as-of* el límite del corte en lugar de con todas las ofertas. La corrección está en las macros
+`activos_asof(t, d)` y `etiquetas_asof(t, d)` (`pipelines/asof_muestreo.sql`); la regresión que prueba la invariancia
+al futuro está en `tests/temporal/test_muestreo_asof.py`.
 
-La corrección está en las macros `activos_asof(t, d)` y `etiquetas_asof(t, d)` (`pipelines/asof_muestreo.sql`), y la
-regresión que prueba la invariancia al futuro está en `tests/temporal/test_muestreo_asof.py` (5 pruebas). Los
-scripts de esta medición no tocan modelos: solo cuentan selección.
+Script: `pipelines/medicion_fuga.py` (`make medicion-fuga`). Reconstruye los dos mundos desde silver con las mismas
+constantes del protocolo (200 plazas por lunes, orden determinista `md5(actor|lunes|'e')`, mismos impedidos) y
+**se validó que el mundo corregido coincide, actor por actor, con `data/gold/consultas.parquet`**.
 
-## Qué se compara
+> Nota: este documento reemplaza una versión previa cuyos conteos se habían calculado contra la muestra con fuga ya
+> materializada (sobrescrita al reentrenar) y no eran reproducibles. Los valores de aquí salen del script y son
+> verificables. Son del mismo orden de magnitud y algo menores.
 
-- **Mundo actual**: la muestra que produjo el pipeline tal como está (`data/gold/consultas.parquet` para los
-  actores; `data/gold/features/entrenamiento/` para los pares), con el filtro de `ml/modelos.py` aplicado para
-  cada corte (ítems cerrados antes de `c`, se descartan las consultas sin positivo conocido en `c`).
-- **Mundo corregido**: la selección rehecha *as-of* `c = inicio del corte`, con las mismas constantes del
-  protocolo (200 actores por lunes, 100 negativos por consulta) y el mismo orden determinista por md5.
+## Unidad y denominador
 
-La única diferencia entre los dos mundos es **cuándo** se aplica el límite del corte: antes de muestrear
-(corregido) o después (actual).
+La unidad es la **plaza actor × lunes**, no el proveedor. Cada corte tiene 99 lunes de entrenamiento × 200 plazas =
+**19 800 plazas**. Un mismo proveedor ocupa plazas en varios lunes, así que el porcentaje **no** es "% de
+proveedores" (corrección pedida por A3). Se reporta:
 
-## Actores (muestra de entrenamiento, 99 lunes por corte)
+- **en un sentido** = altas / plazas (= bajas / plazas, porque el cupo siempre se llena);
+- **simétrico** = (altas + bajas) / plazas.
 
-| Corte | Actores (total) | Entran | Salen | % cambia |
-|---|---|---|---|---|
-| V  | 19 800 | 117 | 117 | 1.2 % |
-| C1 | 19 800 | 144 | 144 | 1.5 % |
-| C2 | 19 800 | 90  | 90  | 0.9 % |
-| C3 | 19 800 | 59  | 59  | 0.6 % |
-| C4 | 19 800 | 85  | 85  | 0.9 % |
-| C5 | 19 800 | 46  | 46  | 0.5 % |
+## Actores (composición de la muestra de entrenamiento)
 
-"Entran" = actores que la selección as-of incorpora y la actual no; "salen" = al revés. Entran = salen en todos
-los cortes porque el cupo de 200 siempre se llena: por cada actor contaminado que la selección actual mete (uno
+| Corte | Plazas (200 × 99) | Altas | Bajas | En un sentido | Simétrico |
+|---|---|---|---|---|---|
+| V  | 19 800 | 95  | 95  | 0,48 % | 0,96 % |
+| C1 | 19 800 | 125 | 125 | 0,63 % | 1,26 % |
+| C2 | 19 800 | 77  | 77  | 0,39 % | 0,78 % |
+| C3 | 19 800 | 43  | 43  | 0,22 % | 0,43 % |
+| C4 | 19 800 | 69  | 69  | 0,35 % | 0,70 % |
+| C5 | 19 800 | 29  | 29  | 0,15 % | 0,29 % |
+
+"Alta" = plaza que la selección as-of ocupa y la selección con fuga no; "baja" = al revés. **Altas = bajas** en todos
+los cortes porque el cupo de 200 siempre se llena: por cada actor contaminado que la selección con fuga mete (uno
 cuya única oferta se conoció después de `c`), queda fuera un actor válido. El **tamaño** de la muestra no cambia;
-cambia su **composición**, entre 0.5 % y 1.5 % según el corte.
+cambia su **composición**, entre **0,15 % y 0,63 % en un sentido** (0,29 %–1,26 % simétrico) según el corte. El
+efecto es mayor en los cortes tempranos (V, C1), donde la ventana de entrenamiento es más reciente respecto del
+snapshot, y baja hacia C5.
 
-## Positivos con "pase libre" (cambio de etiqueta en la fuente)
+Archivo de diferencias: `docs/correccion/fuga_diff_actores.csv` (876 filas), una por plaza que cambia, con la clave
+del actor **seudonimizada por HMAC-SHA-256** con clave secreta local no publicada (`data/secreto_hmac.key`,
+gitignored; dictamen G4). Columnas: `corte, lunes, actor_seudonimo, tipo` (alta|baja).
 
-| Corte | Positivos (actual) | Pase libre | Consultas afectadas | % de positivos |
-|---|---|---|---|---|
-| V  | 40 032 | 383 | 227 | 1.0 % |
-| C1 | 39 538 | 327 | 247 | 0.8 % |
-| C2 | 38 149 | 232 | 143 | 0.6 % |
-| C3 | 37 199 | 122 | 92  | 0.3 % |
-| C4 | 36 103 | 193 | 133 | 0.5 % |
-| C5 | 35 859 | 98  | 70  | 0.3 % |
+## Cambios de etiqueta: cero
 
-"Pase libre" = ítems que el actor ofertó pero cuya oferta se conoció **después** de `c`. En la fuente del mundo
-actual entran como positivos (etiqueta as-of ∞) y por eso no compiten por el cupo de 100 negativos; en el mundo
-corregido son negativos as-of `c` y compiten como cualquier otro. Afectan entre 70 y 247 consultas por corte.
+Para todo par (lunes, actor, ítem) presente en los dos mundos, la etiqueta `y` que entrena al modelo es **idéntica**.
+La razón es de construcción: `ml/modelos.py` recalcula `y = (ofertó) y (conocida_desde ≤ c)` al entrenar, así que
+una oferta conocida después de `c` ("pase libre" en la fuente) **ya se corrige aguas abajo** y nunca entrena como
+positivo. El defecto no deja pares mal etiquetados; deja mal la **selección** (qué filas están). Esta invariancia al
+futuro la fija la regresión `tests/temporal/test_muestreo_asof.py`.
 
-## Pares de entrenamiento (exacto, post-filtro de modelos)
+## Parquet de evaluación: invariantes a la corrección
 
-| Corte | Pares (actual) | Pares (corregido) | Entran | Salen | Cambian de etiqueta | % turnover |
-|---|---|---|---|---|---|---|
-| V  | 1 986 953 | 2 019 821 | 35 107 | 2 239 | 0 | 1.88 % |
-| C1 | 1 986 539 | 2 019 440 | 34 840 | 1 939 | 0 | 1.85 % |
-| C2 | 1 989 595 | 2 018 045 | 29 781 | 1 331 | 0 | 1.56 % |
-| C3 | 2 000 786 | 2 017 159 | 18 002 | 1 629 | 0 | 0.98 % |
-| C4 | 1 996 345 | 2 016 005 | 21 298 | 1 638 | 0 | 1.15 % |
-| C5 | 2 003 398 | 2 015 814 | 14 150 | 1 734 | 0 | 0.79 % |
+La corrección afecta **solo** a la muestra de entrenamiento. La selección de evaluación usa la población observada
+(la verdad), sin el límite `c`: en `ml/features.py` el filtro as-of del corte se aplica únicamente cuando
+`entren = (rol == "entrenamiento")`, y las macros `activos_asof`/`etiquetas_asof` solo se invocan para
+entrenamiento (`pipelines/oro.py`). Por tanto los Parquet de evaluación son **byte a byte idénticos** antes y después
+de la corrección, por construcción, no por coincidencia.
 
-Dos lecturas importantes de esta tabla:
-
-1. **Cambian de etiqueta = 0.** Para todo par (lunes, actor, ítem) presente en los dos mundos, la etiqueta `y`
-   que entrena al modelo es idéntica. La razón: `ml/modelos.py` ya recalcula `y = (ofertó) y (conocida_desde ≤ c)`
-   al entrenar, así que los "pases libres" de la fuente **ya se corrigen aguas abajo**. El defecto no deja pares
-   mal etiquetados en el entrenamiento; deja mal la **selección** (qué filas están).
-
-2. **El mundo corregido tiene más pares (entran ≫ salen).** No es solo el desplazamiento de actores. El pipeline
-   actual muestrea 100 negativos *antes* de quitar los ítems que siguen abiertos en `c`, así que después del filtro
-   le quedan algo menos de 100 por consulta; la selección corregida muestrea 100 *después* del filtro, así que
-   completa el cupo. Es una diferencia de orden que mejora levemente el conjunto de negativos, no solo un arreglo
-   de fuga. El turnover total de pares queda entre 0.8 % y 1.9 %.
-
-## Conclusión
-
-El defecto es real y se dispara en los datos reales, pero su magnitud es chica y consistente: **0.5–1.5 % de los
-actores** y **0.8–1.9 % de los pares** de entrenamiento por corte, con **cero** pares mal etiquetados. El efecto
-es mayor en los cortes tempranos (V, C1), donde la ventana de entrenamiento es más reciente respecto del snapshot
-y hay más ofertas conocidas tarde, y baja hacia C5.
-
-Esto anticipa que, al reentrenar con la selección corregida, los NDCG se moverán poco. Siguiendo el propio
-dictamen, un resultado corregido —aunque sea algo menor— sostiene el trabajo mientras la selección quede limpia y
-el cambio quede medido, que es lo que documenta este archivo.
+Sus huellas SHA-256 completas (los 65 lunes de evaluación) están en `docs/correccion/huellas_evaluacion.csv` y en el
+manifiesto único (`docs/correccion/manifest.json`). El "antes" coincide con el "después" por la razón de código
+anterior; no existe un conjunto de evaluación distinto que firmar.
 
 ## Reproducir
 
-Las macros corregidas: `pipelines/asof_muestreo.sql`. La regresión de invariancia al futuro:
-`tests/temporal/test_muestreo_asof.py`. Los conteos de este documento salen de recorrer, por corte, los lunes de
-`protocolo.lunes_de_entrenamiento(corte)` comparando la muestra de `data/gold/consultas.parquet` y los archivos de
-`data/gold/features/entrenamiento/` contra `activos_asof` / `etiquetas_asof` as-of `protocolo.inicio_de(corte)`.
+```
+make medicion-fuga        # tabla de actores + docs/correccion/fuga_diff_actores.csv
+make manifiesto           # huellas completas de todos los artefactos, incluidos los de evaluación
+```
+
+El script no toca modelos: solo cuenta selección. Las macros corregidas están en `pipelines/asof_muestreo.sql` y la
+regresión de invariancia al futuro en `tests/temporal/test_muestreo_asof.py`.

@@ -77,11 +77,69 @@ def test_filas_permutadas_fallan():
         ev.metricas_lunes(df, np.zeros(4))
 
 
+def _lunes_crudo(qi, ci):
+    # construye un lunes con los indices (qi, ci) dados, sin exigir que formen la rejilla
+    n = len(qi)
+    return pd.DataFrame({"qi": qi, "ci": ci, "actor_id": [f"a{q}" for q in qi],
+                         "label": np.zeros(n), "gano": np.zeros(n)})
+
+
+def test_bloques_permutados_fallan_aunque_el_conteo_cuadre():
+    # qi = (1,1,0,0): dos bloques completos pero fuera de orden; el reshape los asigna a la consulta equivocada
+    df = _lunes_crudo([1, 1, 0, 0], [0, 1, 0, 1])
+    with pytest.raises(ValueError):
+        ev.metricas_lunes(df, np.zeros(4))
+
+
+def test_consulta_ausente_y_repetida_falla():
+    # qi = (0,0,2,2,2,2): falta la consulta 1 y sobra la 2; conserva nq*nc = 3x2 = 6 filas
+    df = _lunes_crudo([0, 0, 2, 2, 2, 2], [0, 1, 0, 1, 0, 1])
+    with pytest.raises(ValueError):
+        ev.metricas_lunes(df, np.zeros(6))
+
+
+def test_rejilla_vacia_falla():
+    # contrato de la rejilla vacia: error explicito, no una matriz silenciosa
+    df = _lunes_crudo([], [])
+    with pytest.raises(ValueError):
+        ev.metricas_lunes(df, np.zeros(0))
+
+
 def test_consulta_sin_positivos_da_ndcg_cero():
     # una consulta sin ningun positivo: ndcg y recall definidos en 0, sin dividir por cero
     df = lunes_de_juguete([[0, 0, 0]])
     m, _ = ev.metricas_lunes(df, np.array([3.0, 2, 1]))
     assert m["ndcg@10"].iloc[0] == 0.0 and m["recall@10"].iloc[0] == 0.0 and m["hitrate@10"].iloc[0] == 0.0
+
+
+# ---- union de la comparacion: claves unicas y conjuntos iguales (dictamen G2)
+
+def _resultados(claves, valores):
+    # un dataframe por consulta como el que produce resumen por corte
+    corte, lunes, actor = zip(*claves)
+    return pd.DataFrame({"corte": corte, "lunes": lunes, "actor_id": actor, "ndcg@10": valores})
+
+
+def test_comparar_pareada_simple():
+    a = _resultados([("C1", "2024-01-01", "a"), ("C1", "2024-01-01", "b")], [0.6, 0.4])
+    b = _resultados([("C1", "2024-01-01", "a"), ("C1", "2024-01-01", "b")], [0.5, 0.1])
+    r = ev.comparar(a, b)["C1"]
+    assert r["a"] == pytest.approx(0.5) and r["b"] == pytest.approx(0.3)
+    assert r["media"] == pytest.approx(0.2)
+
+
+def test_comparar_clave_ausente_falla():
+    a = _resultados([("C1", "2024-01-01", "a"), ("C1", "2024-01-01", "b")], [0.6, 0.4])
+    b = _resultados([("C1", "2024-01-01", "a")], [0.5])
+    with pytest.raises(ValueError):
+        ev.comparar(a, b)
+
+
+def test_comparar_clave_duplicada_falla():
+    a = _resultados([("C1", "2024-01-01", "a"), ("C1", "2024-01-01", "a")], [0.6, 0.4])
+    b = _resultados([("C1", "2024-01-01", "a")], [0.5])
+    with pytest.raises(ValueError):
+        ev.comparar(a, b)
 
 
 def test_gini():

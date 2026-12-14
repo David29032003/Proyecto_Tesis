@@ -20,16 +20,19 @@ def leer_lunes(ruta, columnas=None):
 
 
 def matriz(df, valores):
+    if len(df) == 0:
+        raise ValueError("el lunes no tiene filas: no se puede formar la rejilla (qi, ci)")
     nq, nc = int(df["qi"].max()) + 1, int(df["ci"].max()) + 1
     if len(df) != nq * nc:
         raise ValueError(f"el lunes no tiene todas las consultas contra todos los candidatos ({len(df)} != {nq}x{nc})")
-    # el contrato es la rejilla completa ordenada por (qi, ci): cada consulta contra todos los candidatos, cada
-    # celda una sola vez. el conteo no basta (dictamen E3 punto 7): filas duplicadas o permutadas pueden conservar
-    # el tamanio y asignar un puntaje al candidato equivocado. se verifica la identidad de las celdas, no solo nq*nc
+    # el contrato es la rejilla completa ordenada por (qi, ci): las consultas en orden 0..nq-1, cada una repetida
+    # nc veces, y los candidatos 0..nc-1 en orden dentro de cada consulta (qi == repeat(range(nq), nc), ci ==
+    # tile(range(nc), nq)). el conteo nq*nc no basta (dictamen G1): bloques permutados (qi = 1,1,0,0) o una consulta
+    # ausente y otra repetida (qi = 0,0,2,2,2,2) conservan el tamanio y asignan un puntaje al candidato equivocado.
     qm = np.asarray(df["qi"]).reshape(nq, nc)
     cm = np.asarray(df["ci"]).reshape(nq, nc)
-    if not ((cm == np.arange(nc)).all() and (qm == qm[:, :1]).all()):
-        raise ValueError("las filas no forman la rejilla (qi, ci) completa y ordenada: hay duplicados o estan permutadas")
+    if not ((qm == np.arange(nq)[:, None]).all() and (cm == np.arange(nc)).all()):
+        raise ValueError("las filas no forman la rejilla (qi, ci) completa y ordenada: hay duplicados, faltantes o estan permutadas")
     return np.asarray(valores).reshape(nq, nc)
 
 
@@ -170,9 +173,22 @@ def resumen_modelo(por_consulta, metricas=("ndcg@10", "precision@10", "recall@10
 
 
 def comparar(a, b, metrica="ndcg@10"):
-    # diferencia pareada a - b por consulta, por corte y sumando los cortes de prueba, con su intervalo
+    # diferencia pareada a - b por consulta, por corte y sumando los cortes de prueba, con su intervalo.
+    # la union exige las mismas claves unicas en ambos lados (dictamen G2): una clave (corte, lunes, actor_id)
+    # ausente o duplicada hace fallar la comparacion en vez de omitir o multiplicar consultas en silencio.
     llave = ["corte", "lunes", "actor_id"]
-    m = a[llave + [metrica]].merge(b[llave + [metrica]], on=llave, suffixes=("_a", "_b"))
+    for nombre, d in (("a", a), ("b", b)):
+        dup = d.duplicated(llave)
+        if dup.any():
+            raise ValueError(f"'{nombre}' tiene {int(dup.sum())} claves (corte, lunes, actor_id) duplicadas")
+    m = a[llave + [metrica]].merge(b[llave + [metrica]], on=llave, suffixes=("_a", "_b"),
+                                   how="outer", validate="one_to_one", indicator=True)
+    sin_par = m["_merge"] != "both"
+    if sin_par.any():
+        solo_a = int((m["_merge"] == "left_only").sum())
+        solo_b = int((m["_merge"] == "right_only").sum())
+        raise ValueError(f"las claves de 'a' y 'b' no coinciden: {solo_a} solo en 'a', {solo_b} solo en 'b'")
+    m = m.drop(columns="_merge")
     m["dif"] = m[f"{metrica}_a"] - m[f"{metrica}_b"]
     out = {}
     for corte, d in list(m.groupby("corte")) + [("prueba", m[m["corte"] != "V"])]:

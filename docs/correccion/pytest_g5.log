@@ -1,0 +1,116 @@
+........................................................................ [ 72%]
+............................                                             [100%]
+=================================== PASSES ====================================
+________________________ test_detecta_un_byte_cambiado ________________________
+---------------------------- Captured stdout call -----------------------------
+archivos nuevos: 1 | total en el manifest: 1
+revisados: 1 | alterados o faltantes: 1 | sin registrar: 0
+   data/bronze/prueba/snapshot=2026-01-01/datos.csv
+________________________ test_detecta_archivo_borrado _________________________
+---------------------------- Captured stdout call -----------------------------
+archivos nuevos: 1 | total en el manifest: 1
+revisados: 1 | alterados o faltantes: 1 | sin registrar: 0
+   data/bronze/prueba/snapshot=2026-01-01/datos.csv
+- generated xml file: C:\Users\USUARIO\Downloads\Proyecto_Tesis\docs\correccion\pytest_g5.xml -
+=========================== short test summary info ===========================
+PASSED tests/elegibilidad/test_reglas.py::test_cada_regla_tiene_fuente_vigencia_version_y_reason_code
+PASSED tests/elegibilidad/test_reglas.py::test_proveedor_impedido_no_tiene_candidatos
+PASSED tests/elegibilidad/test_reglas.py::test_ninguna_consulta_es_de_un_proveedor_impedido
+PASSED tests/elegibilidad/test_reglas.py::test_proveedores_evaluados_no_estan_sancionados_en_su_lunes
+PASSED tests/elegibilidad/test_reglas.py::test_lo_evaluado_cumple_las_reglas_de_item
+PASSED tests/temporal/test_asof_datos_reales.py::test_candidatos_respetan_la_ventana_todos_los_lunes
+PASSED tests/temporal/test_asof_datos_reales.py::test_candidatos_incluyen_desiertos_y_nulos
+PASSED tests/temporal/test_asof_datos_reales.py::test_candidatos_no_dependen_del_resultado
+PASSED tests/temporal/test_asof_datos_reales.py::test_mype_nunca_usa_una_acreditacion_futura
+PASSED tests/temporal/test_asof_datos_reales.py::test_sanciones_solo_vigentes_en_t
+PASSED tests/temporal/test_asof_datos_reales.py::test_pac_no_es_visible_antes_del_primer_snapshot
+PASSED tests/temporal/test_asof_datos_reales.py::test_interacciones_conocidas_no_vienen_del_futuro
+PASSED tests/temporal/test_asof_datos_reales.py::test_identidad_de_actores
+PASSED tests/temporal/test_asof_juguete.py::test_items_abiertos
+PASSED tests/temporal/test_asof_juguete.py::test_items_abiertos_no_dependen_del_resultado
+PASSED tests/temporal/test_asof_juguete.py::test_items_ni_un_dia_antes
+PASSED tests/temporal/test_asof_juguete.py::test_mype_asof
+PASSED tests/temporal/test_asof_juguete.py::test_sancionados_asof
+PASSED tests/temporal/test_asof_juguete.py::test_pac_visible
+PASSED tests/temporal/test_asof_juguete.py::test_interacciones_conocidas
+PASSED tests/temporal/test_items_revision_asof.py::test_produccion_la_captura_posterior_cambia_la_decision
+PASSED tests/temporal/test_items_revision_asof.py::test_conservadora_la_captura_posterior_no_cambia_la_decision
+PASSED tests/temporal/test_items_revision_asof.py::test_control_no_se_ve_afectado
+PASSED tests/temporal/test_muestreo_asof.py::test_la_muestra_actual_cambia_al_agregar_una_oferta_futura
+PASSED tests/temporal/test_muestreo_asof.py::test_la_muestra_corregida_es_invariante_al_futuro
+PASSED tests/temporal/test_muestreo_asof.py::test_una_oferta_exactamente_en_el_limite_si_entra
+PASSED tests/temporal/test_muestreo_asof.py::test_un_positivo_futuro_no_es_positivo_asof_el_corte
+PASSED tests/temporal/test_muestreo_asof.py::test_el_mismo_lunes_da_muestras_distintas_en_dos_cortes
+PASSED tests/temporal/test_oro.py::test_cortes_y_embargo
+PASSED tests/temporal/test_oro.py::test_candidatos_son_items_abiertos_de_cada_lunes
+PASSED tests/temporal/test_oro.py::test_la_muestra_no_depende_de_los_modelos
+PASSED tests/temporal/test_oro.py::test_perfil_no_cambia_si_se_borra_el_futuro
+PASSED tests/temporal/test_oro.py::test_interacciones_v2_se_conocen_despues_de_la_oferta_y_de_la_membresia
+PASSED tests/temporal/test_oro.py::test_features_no_cambian_si_se_borra_el_futuro
+PASSED tests/temporal/test_oro.py::test_entrenamiento_de_un_corte_solo_usa_lo_conocido_en_el_corte
+PASSED tests/temporal/test_oro.py::test_roles_del_adr_011
+PASSED tests/temporal/test_oro.py::test_m4_solo_usa_lo_que_existe_sin_historial
+PASSED tests/temporal/test_oro.py::test_features_frias_no_cambian_si_se_borra_el_futuro
+PASSED tests/unit/test_ingesta.py::test_a_texto
+PASSED tests/unit/test_ingesta.py::test_numeros
+PASSED tests/unit/test_ingesta.py::test_huella_igual_que_el_manifest
+PASSED tests/unit/test_ingesta.py::test_renombrar_y_columnas
+PASSED tests/unit/test_ingesta.py::test_valores_fuera_de_contrato
+PASSED tests/unit/test_ingesta.py::test_validar_archivo
+PASSED tests/unit/test_ingesta.py::test_parsear_remype_2008_2016
+PASSED tests/unit/test_ingesta.py::test_parsear_remype_2017
+PASSED tests/unit/test_ingesta.py::test_ingesta_idempotente
+PASSED tests/unit/test_ingesta.py::test_ingesta_detecta_bronze_alterado
+PASSED tests/unit/test_ingesta.py::test_ingesta_falla_con_columna_nueva
+PASSED tests/unit/test_ingesta.py::test_ingesta_falla_con_fecha_en_otro_formato
+PASSED tests/unit/test_ingesta.py::test_ingesta_falla_con_codificacion_rara
+PASSED tests/unit/test_manifest.py::test_verificar_sin_cambios
+PASSED tests/unit/test_manifest.py::test_detecta_un_byte_cambiado
+PASSED tests/unit/test_manifest.py::test_detecta_archivo_borrado
+PASSED tests/unit/test_metricas.py::test_ndcg_perfecto_y_peor
+PASSED tests/unit/test_metricas.py::test_precision_recall_y_map
+PASSED tests/unit/test_metricas.py::test_empates_se_rompen_por_orden_de_candidato
+PASSED tests/unit/test_metricas.py::test_ndcg_con_ganancia_de_gano
+PASSED tests/unit/test_metricas.py::test_lunes_incompleto_falla
+PASSED tests/unit/test_metricas.py::test_filas_duplicadas_fallan_aunque_el_conteo_cuadre
+PASSED tests/unit/test_metricas.py::test_filas_permutadas_fallan
+PASSED tests/unit/test_metricas.py::test_bloques_permutados_fallan_aunque_el_conteo_cuadre
+PASSED tests/unit/test_metricas.py::test_consulta_ausente_y_repetida_falla
+PASSED tests/unit/test_metricas.py::test_rejilla_vacia_falla
+PASSED tests/unit/test_metricas.py::test_consulta_sin_positivos_da_ndcg_cero
+PASSED tests/unit/test_metricas.py::test_comparar_pareada_simple
+PASSED tests/unit/test_metricas.py::test_comparar_clave_ausente_falla
+PASSED tests/unit/test_metricas.py::test_comparar_clave_duplicada_falla
+PASSED tests/unit/test_metricas.py::test_gini
+PASSED tests/unit/test_metricas.py::test_bootstrap_por_grupo
+PASSED tests/unit/test_mmr.py::test_lambda_1_reproduce_el_orden_de_m2
+PASSED tests/unit/test_mmr.py::test_diversidad_penaliza_un_casi_duplicado
+PASSED tests/unit/test_mmr.py::test_el_primero_es_siempre_el_mas_relevante
+PASSED tests/unit/test_padron.py::test_ubigeo_cubre_los_25_departamentos
+PASSED tests/unit/test_padron.py::test_el_departamento_no_sale_del_campo_departamento
+PASSED tests/unit/test_padron.py::test_un_ruc_no_tiene_dos_departamentos
+PASSED tests/unit/test_padron.py::test_el_padron_entra_antes_de_todos_los_cortes
+PASSED tests/unit/test_padron.py::test_el_supuesto_temporal_esta_medido_y_se_sostiene
+PASSED tests/unit/test_permutacion.py::test_barajar_deja_los_positivos_en_su_consulta
+PASSED tests/unit/test_permutacion.py::test_barajar_es_determinista
+PASSED tests/unit/test_permutacion.py::test_permutar_conserva_los_valores_y_la_relacion_entre_columnas
+PASSED tests/unit/test_permutacion.py::test_los_nulos_quedan_ultimos_en_las_dos_direcciones
+PASSED tests/unit/test_permutacion.py::test_correlacion_de_orden
+PASSED tests/unit/test_servicio.py::test_token_devuelve_su_actor
+PASSED tests/unit/test_servicio.py::test_token_invalido_no_da_actor
+PASSED tests/unit/test_servicio.py::test_un_token_solo_sirve_para_su_actor
+PASSED tests/unit/test_servicio.py::test_token_vencido_no_sirve
+PASSED tests/unit/test_servicio.py::test_token_revocado_no_sirve
+PASSED tests/unit/test_servicio.py::test_el_token_no_se_guarda_en_claro
+PASSED tests/unit/test_servicio.py::test_exposicion_guarda_una_fila_por_item
+PASSED tests/unit/test_servicio.py::test_exposicion_vacia_no_escribe
+PASSED tests/unit/test_servicio.py::test_exposicion_de_actor_solo_trae_lo_suyo
+PASSED tests/unit/test_servicio.py::test_onboarding_normaliza_la_region
+PASSED tests/unit/test_servicio.py::test_onboarding_rechaza_region_desconocida
+PASSED tests/unit/test_servicio.py::test_onboarding_reemplaza_la_declaracion_previa
+PASSED tests/unit/test_servicio.py::test_recomendar_ordena_y_respeta_n
+PASSED tests/unit/test_servicio.py::test_el_enrutador_manda_las_consultas_frias_a_m4
+PASSED tests/unit/test_servicio.py::test_servir_da_el_mismo_puntaje_que_la_evaluacion
+PASSED tests/unit/test_servicio.py::test_la_region_declarada_no_puede_mirar_el_futuro
+PASSED tests/unit/test_servicio.py::test_servir_da_el_mismo_ORDEN_que_la_evaluacion
+100 passed, 1 deselected in 104.73s (0:01:44)

@@ -7,6 +7,7 @@ data/cache/
 data/gold/
 data/experimentos/
 data/servicio/
+data/padron_d4/
 
 # dbt
 dbt/target/
@@ -24,3 +25,7 @@ __pycache__/
 
 # archivos temporales de office
 ~$*
+
+# clave secreta para seudonimizar con HMAC (dictamen A3/G4): nunca se versiona ni se publica
+data/secreto_hmac.key
+*.key

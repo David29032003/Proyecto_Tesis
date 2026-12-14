@@ -1,7 +1,7 @@
 # comandos del proyecto. en windows make viene de winget (GnuWin32.Make); sin make se corre cada linea a mano.
 PY = python
 
-.PHONY: verificar ingesta plata contratos test test-determinismo todo lock oro texto features baselines m2 ablacion m3 sensibilidad modelos reporte evaluacion permutacion diario frio frio-posterior fase3b api tablero sbom cobertura-frio padron embeddings m5 m6 m7 m2-igual
+.PHONY: verificar ingesta plata contratos test test-determinismo todo lock oro texto features baselines m2 ablacion m3 sensibilidad modelos reporte evaluacion permutacion diario frio frio-posterior fase3b api tablero sbom cobertura-frio padron embeddings m5 m6 m7 m2-igual reproducir-cuadro7 manifiesto incidencia-items sensibilidad-items intervalo-publicacion medicion-fuga adopcion-segmentos interacciones-e4 barajado-f1 analisis-errores-f3 proxy-monto frio-pareado-d2 padron-estabilidad sensibilidad-ic-f5 paridad-servicio reseudonimizar-g4 equivalencia-f2
 
 # revisa que ningun archivo de bronze haya cambiado
 verificar:
@@ -144,3 +144,88 @@ cobertura-frio:
 # versiones exactas de las dependencias instaladas
 lock:
 	$(PY) pipelines/lockfile.py > requirements.lock
+
+# ---- dictamen H1/B1: reconstruye el Cuadro 7 (medias, diferencias, umbral de H1) desde el CSV por consulta,
+# sin necesidad de datos ni modelos. Escribe docs/correccion/cuadro7_reconstruido.md
+reproducir-cuadro7:
+	$(PY) ml/reproducir_cuadro7.py
+
+# ---- dictamen H1: manifiesto unico de la corrida con SHA-256 completos de bronze y de cada artefacto en disco
+# (silver, gold, caracteristicas, modelos, predicciones). Escribe docs/correccion/manifest.json
+manifiesto:
+	$(PY) pipelines/manifiesto.py
+
+# ---- dictamen A1: incidencia del sesgo por revision de items (items multi-version y candidatos afectados por
+# corte). Escribe docs/correccion/incidencia_items.md
+incidencia-items:
+	$(PY) pipelines/incidencia_items.py
+
+# ---- dictamen A1 (paso 3): sensibilidad de M1 y M2 a la politica conservadora (excluir los items afectados),
+# reevaluando con los modelos ya entrenados. Escribe docs/correccion/sensibilidad_items.md
+sensibilidad-items:
+	$(PY) ml/sensibilidad_items.py
+
+# ---- dictamen A2: intervalo entre el cierre del item y la buena pro (disponibilidad de las senales de terceros)
+intervalo-publicacion:
+	$(PY) pipelines/intervalo_publicacion.py
+
+# ---- dictamen A3: medicion de la fuga por seleccion de la muestra de entrenamiento (altas/bajas por corte) con
+# claves seudonimizadas por HMAC. Escribe docs/correccion/fuga_diff_actores.csv
+medicion-fuga:
+	$(PY) pipelines/medicion_fuga.py
+
+# ---- dictamen B3: segunda condicion de adopcion de M2 (ningun segmento cae >5 %). Cuadro de segmentos con IC
+# pareado por proveedor. Escribe docs/correccion/adopcion_segmentos.md y metricas_por_consulta_segmentos.csv
+adopcion-segmentos:
+	$(PY) ml/segmentos_adopcion.py
+
+# ---- dictamen E4: aporte de las interacciones (M2 vs modelo aditivo num_leaves=2, mismas 44 caracteristicas).
+# Entrena el aditivo. Escribe docs/correccion/interacciones_e4.md
+interacciones-e4:
+	$(PY) ml/interacciones_e4.py
+
+# ---- dictamen F1: barajado de etiquetas sin las familias de popularidad e item (34 caracteristicas). Entrena.
+# Escribe docs/correccion/barajado_sin_popularidad.md
+barajado-f1:
+	$(PY) ml/barajado_sin_popularidad_f1.py
+
+# ---- dictamen F3: analisis de errores reproducible (Cuadro 15, 12 casos trazables con SHAP + histograma de Delta).
+# Escribe docs/correccion/analisis_errores_f3.md y casos_trazables_f3.csv
+analisis-errores-f3:
+	$(PY) ml/analisis_errores_f3.py
+
+# ---- dictamen C3: proxy "no MYPE por ventas" por monto adjudicado y categoria region desconocida.
+# Escribe docs/correccion/proxy_monto_c3.md
+proxy-monto:
+	$(PY) pipelines/proxy_monto.py
+
+# ---- dictamen D2: C5 frio pareado por procedencia de la region (M4 - M2 con IC). Escribe
+# docs/correccion/frio_pareado_c5.csv y frio_pareado_d2.md
+frio-pareado-d2:
+	$(PY) ml/frio_pareado_d2.py
+
+# ---- dictamen D4: estabilidad del departamento del padron SUNAT entre dos capturas (cota del supuesto de
+# domicilio estable). Requiere una captura nueva del padron (ruta con fecha AAAA-MM-DD). Escribe
+# docs/correccion/padron_estabilidad_d4.md
+padron-estabilidad:
+	$(PY) pipelines/padron_estabilidad.py --nuevo data/padron_d4/padron_2026-12-13.zip
+
+# ---- dictamen F5: sensibilidad del IC al agrupamiento del bootstrap (proveedor / lunes / proveedor x lunes).
+# Escribe docs/correccion/sensibilidad_ic_f5.md
+sensibilidad-ic-f5:
+	$(PY) ml/sensibilidad_ic_f5.py
+
+# ---- dictamen G3: caso minimo de paridad servicio <-> evaluacion (seudonimizado + huellas).
+# Escribe docs/correccion/paridad_servicio_g3.md. Prueba automatica: tests/integracion/test_paridad_servicio.py
+paridad-servicio:
+	$(PY) servicio/paridad.py
+
+# ---- dictamen G4: reseudonimiza la evidencia por consulta con HMAC-SHA-256 (clave secreta local), en vez del
+# hash sin clave reversible. Regenera docs/correccion/metricas_por_consulta_protegidas.csv sin cambiar el Cuadro 7
+reseudonimizar-g4:
+	$(PY) pipelines/reseudonimizar_g4.py
+
+# ---- dictamen F2: prueba de equivalencia (TOST, margen +/-0.02) del piloto diario lunes vs otras fechas.
+# Escribe docs/correccion/equivalencia_diaria_f2.md
+equivalencia-f2:
+	$(PY) ml/equivalencia_f2.py
